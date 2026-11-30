@@ -4,7 +4,7 @@
 # A source marked 'exact' is limited to the skills listed under it.
 # A source marked optional is offered unchecked and only installed when selected.
 
-[Leonxlnx/taste-skill] exact
+[Leonxlnx/taste-skill] exact optional
 design-taste-frontend
 
 [Nortus222/agent-skills] optional
@@ -14,7 +14,7 @@ explain
 share-artifacts
 telemetry-review
 
-[coreyhaines31/marketingskills] exact
+[coreyhaines31/marketingskills] exact optional
 ab-testing
 ad-creative
 ads
@@ -72,7 +72,7 @@ video
 [cursor/plugins] exact
 unslop
 
-[heygen-com/hyperframes]
+[heygen-com/hyperframes] optional
 hyperframes
 hyperframes-animation
 hyperframes-audio
