@@ -4,6 +4,9 @@
 # A source marked 'exact' is limited to the skills listed under it.
 # A source marked optional is offered unchecked and only installed when selected.
 
+[Leonxlnx/taste-skill] exact
+design-taste-frontend
+
 [Nortus222/agent-skills] optional
 deploy-mobile-apps
 emws-api
@@ -11,8 +14,76 @@ explain
 share-artifacts
 telemetry-review
 
+[coreyhaines31/marketingskills] exact
+ab-testing
+ad-creative
+ads
+ai-seo
+analytics
+aso
+attribution
+churn-prevention
+co-marketing
+cold-email
+community-marketing
+competitor-profiling
+competitors
+content-strategy
+conversion-tracking
+copy-editing
+copywriting
+cro
+customer-research
+directory-submissions
+emails
+events
+free-tools
+image
+influencer-marketing
+launch
+lead-magnets
+link-building
+marketing-council
+marketing-ideas
+marketing-loops
+marketing-plan
+marketing-psychology
+offers
+onboarding
+paywalls
+popups
+pricing
+product-marketing
+programmatic-seo
+prospecting
+public-relations
+referrals
+reverse-engineer-marketing
+revops
+sales-enablement
+schema
+seo-audit
+signup
+site-architecture
+sms
+social
+video
+
 [cursor/plugins] exact
 unslop
+
+[heygen-com/hyperframes]
+hyperframes
+hyperframes-animation
+hyperframes-audio
+hyperframes-cli
+hyperframes-core
+hyperframes-creative
+hyperframes-keyframes
+hyperframes-registry
+hyperframes-studio
+media-use
+product-launch-video
 
 [humanlayer/skills]
 show-me
@@ -33,6 +104,7 @@ improve-codebase-architecture
 pr
 prototype
 research
+resolving-merge-conflicts
 retro
 setup-matt-pocock-skills
 tdd
