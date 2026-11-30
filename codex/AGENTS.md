@@ -5,12 +5,15 @@ or `CLAUDE.md` supply project-specific commands, PR targets, and any stricter ru
 
 ## Execution and orchestration
 
+- Determine the authorized phase from the current request and prior approvals. Requests limited to
+  review, comparison, explanation, planning, or a preview refresh authorize that phase. Proceed to
+  implementation when the current request or prior approval authorizes it.
 - For work that needs a design, keep the planning thread as the orchestrator. It owns the requirements,
   design, task split, dependencies, cross-thread decisions, and final reconciliation.
 - A design is ready for planning when every requested outcome is addressed, consequential behavior
   and interfaces are specified, and the remaining choices can be decided by the implementer without
   changing scope. Self-review it against the request and relevant source evidence.
-- Resolve material gaps, then proceed through planning and implementation without another approval
+- Resolve material gaps, then proceed through the authorized phases without another approval
   unless a decision genuinely requires me. Small changes may proceed directly.
 - This standing instruction requests new T3 threads for independent implementation tracks within the
   authorized task. The orchestrator launches them through T3 MCP with explicit workspace assignments.
@@ -114,6 +117,9 @@ or `CLAUDE.md` supply project-specific commands, PR targets, and any stricter ru
   Set a repository-conforming branch name at creation through T3's `branch` parameter. Use T3 controls
   for workspace assignment; report a missing operation rather than guessing a shell workaround.
 - Use the available T3 PR tools and link the PR to its implementation thread.
+- Before pushing follow-up commits, check the PR's current state and the feature branch's ancestry
+  against the current PR target. If the PR has merged or closed, deliver the follow-up through a new
+  T3 feature branch and PR. Verify the branch contains every intended commit before pushing.
 - Preserve unrelated changes and stage only task files. Never use `git stash`, force-push, or merge a PR.
   The owner controls integration.
 - T3 Code owns worktree removal; agents must not remove worktrees.
@@ -153,6 +159,18 @@ running as, never a generic "AI assistant".
   traces before editing production code. Test the suspected cause against that evidence. Verify the
   fix with the same failing check or a comparable measurement. If reproduction is unavailable, state
   what remains unproven; do not claim a confirmed cause or verified fix.
+
+## UI builds and preview
+
+- For a UI handoff, build the latest source in the task worktree, including uncommitted UI changes,
+  and start a fresh preview server on an unused port. Count this as the final build when it meets the
+  repository's build requirements.
+- Keep running previews and their served builds intact. Use separate ports for test servers and
+  separate output directories when test builds could overwrite files served by a running preview.
+- Rebuild and serve the updated output after later UI changes. Confirm that the preview serves the
+  build from the intended worktree, commits, and uncommitted UI changes. When browser work is
+  authorized, verify the requested behavior in the user's preview. Report the preview URL and any
+  verification limits.
 
 ## Skills
 
