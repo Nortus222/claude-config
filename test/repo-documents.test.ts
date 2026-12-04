@@ -17,18 +17,24 @@ test('the committed documents resolve without issues', () => {
   assert.equal(new Set(ids).size, ids.length);
 });
 
-// Superpowers ships from official marketplaces both agents already offer (Codex's is the remote
-// catalog it serves itself), so no marketplace and no hook is declared (context-mode and
-// claude-mem were dropped after a hook-latency audit).
-test('superpowers is the only declared plugin, once per agent, with no marketplace or hook', () => {
+test('both agents declare Superpowers and the Dart and Flutter plugin', () => {
   assert.deepEqual(
     declared.filter((d) => d.type === 'plugin').map((d) => [d.id, d.target, d.plugin]),
     [
       ['superpowers-claude', 'claude', 'superpowers@claude-plugins-official'],
       ['superpowers-codex', 'codex', 'superpowers@openai-curated-remote'],
+      ['dart-flutter-claude', 'claude', 'dart-flutter@dart-flutter'],
+      ['dart-flutter-codex', 'codex', 'dart-flutter@dart-flutter'],
     ],
   );
-  assert.deepEqual(declared.filter((d) => d.type === 'marketplace' || d.type === 'hook'), []);
+  assert.deepEqual(
+    declared.filter((d) => d.type === 'marketplace').map((d) => [d.id, d.target, d.marketplace, d.name]),
+    [
+      ['dart-flutter-marketplace-claude', 'claude', 'flutter/agent-plugins', 'dart-flutter'],
+      ['dart-flutter-marketplace-codex', 'codex', 'flutter/agent-plugins', 'dart-flutter'],
+    ],
+  );
+  assert.deepEqual(declared.filter((d) => d.type === 'hook' || d.type === 'mcp'), []);
 });
 
 // `allow` silences the undeclared report where an extra is present and does nothing where it is

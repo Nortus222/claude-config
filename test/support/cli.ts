@@ -32,6 +32,15 @@ export type Machine = {
 
 export type Call = { cmd: string; args: string[] };
 
+export const DEFAULT_NATIVE_INSTALL_CALLS: readonly Call[] = [
+  { cmd: 'claude', args: ['plugin', 'marketplace', 'add', 'flutter/agent-plugins'] },
+  { cmd: 'codex', args: ['plugin', 'marketplace', 'add', 'flutter/agent-plugins'] },
+  { cmd: 'claude', args: ['plugin', 'install', 'superpowers@claude-plugins-official'] },
+  { cmd: 'codex', args: ['plugin', 'add', 'superpowers@openai-curated-remote'] },
+  { cmd: 'claude', args: ['plugin', 'install', 'dart-flutter@dart-flutter'] },
+  { cmd: 'codex', args: ['plugin', 'add', 'dart-flutter@dart-flutter'] },
+];
+
 export function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', ['-c', 'core.autocrlf=false', '-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, encoding: 'utf8' }).trim();
 }
@@ -145,11 +154,9 @@ function claudePatch(file, key) {
   writeFileSync(path, JSON.stringify(current));
 }
 
-// A marketplace registers under the name in its own manifest, which no rule
-// derives from the source. Both real shapes are modelled here, as observed on
-// a real machine: mksglu/context-mode registers as the repo name,
-// thedotmack/claude-mem as the owner name.
+// A marketplace registers under the name in its upstream manifest.
 const REGISTERED_AS = {
+  'flutter/agent-plugins': 'dart-flutter',
   'mksglu/context-mode': 'context-mode',
   'thedotmack/claude-mem': 'thedotmack',
 };

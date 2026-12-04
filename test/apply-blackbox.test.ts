@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { overridesFromLegacyState, type MachineOverrides } from '@nortuscc/profile-engine';
-import { installerCalls, machine, probeCalls, readJson, runCli, type Machine } from './support/cli.ts';
+import { DEFAULT_NATIVE_INSTALL_CALLS, installerCalls, machine, probeCalls, readJson, runCli, type Machine } from './support/cli.ts';
 
 // `nortuscc apply` from the outside: a temp machine, a temp repo and fake installers.
 
@@ -267,10 +267,7 @@ test('apply --install --yes on a fresh machine installs the declared defaults', 
   assert.equal(result.code, 0, result.stderr);
 
   const calls = installerCalls(m);
-  assert.deepEqual(calls.filter((c) => c.cmd !== 'npx'), [
-    { cmd: 'claude', args: ['plugin', 'install', 'superpowers@claude-plugins-official'] },
-    { cmd: 'codex', args: ['plugin', 'add', 'superpowers@openai-curated-remote'] },
-  ]);
+  assert.deepEqual(calls.filter((c) => c.cmd !== 'npx'), DEFAULT_NATIVE_INSTALL_CALLS);
   const adds = calls.filter((c) => c.cmd === 'npx');
   assert.ok(adds.length > 0);
   for (const call of adds) {

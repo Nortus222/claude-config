@@ -4,7 +4,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cliEnv, machine, writeFakeBin } from './support/cli.ts';
+import { cliEnv, DEFAULT_NATIVE_INSTALL_CALLS, machine, writeFakeBin } from './support/cli.ts';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -68,11 +68,9 @@ function claudePatch(file, key) {
   writeFileSync(path, JSON.stringify(current));
 }
 
-// A marketplace registers under the name in its own manifest, which no rule
-// derives from the source. Both real shapes are modelled here, as observed on
-// a real machine: mksglu/context-mode registers as the repo name,
-// thedotmack/claude-mem as the owner name.
+// A marketplace registers under the name in its upstream manifest.
 const REGISTERED_AS = {
+  'flutter/agent-plugins': 'dart-flutter',
   'mksglu/context-mode': 'context-mode',
   'thedotmack/claude-mem': 'thedotmack',
 };
@@ -171,21 +169,6 @@ async function runCli(args, { env, fixtureBinDir }) {
   }
 }
 
-// Marketplaces before the plugins that come from them, and each agent's own
-// CLI doing its own installing. Derived from the committed manifest's order,
-// so this breaks loudly if a declaration is added without a decision about
-// where it belongs.
-// Since 2026-08-20 the manifest declares Superpowers for both agents and no
-// marketplace: context-mode and claude-mem were dropped after a cost audit,
-// and Claude uses its official marketplace while Codex uses its own
-// `openai-curated-remote` catalog.
-function expectedDefaultInstallCalls() {
-  return [
-    { cmd: 'claude', args: ['plugin', 'install', 'superpowers@claude-plugins-official'] },
-    { cmd: 'codex', args: ['plugin', 'add', 'superpowers@openai-curated-remote'] },
-  ];
-}
-
 test('fresh setup stays current when the CI checkout remote advances', async (t) => {
   const env = emptyHomeFixture(t);
   const fixtureBinDir = fakeNativeInstallers(env);
@@ -236,7 +219,7 @@ test('fresh machine setup installs selected defaults for both agents', async (t)
 
   const log = readInstallerLog(env);
   const nativeCalls = log.filter((entry) => entry.cmd !== 'npx');
-  assert.deepEqual(nativeCalls, expectedDefaultInstallCalls());
+  assert.deepEqual(nativeCalls, DEFAULT_NATIVE_INSTALL_CALLS);
 
   // Claude's settings.json is user-owned, but the declared keys are a
   // managed (merge-keys) entry now: a fresh machine with no file of its own
@@ -311,11 +294,8 @@ test('a Codex-only setup never runs the Claude installer or writes ~/.claude', a
   assert.equal(existsSync(join(env.claude, 'CLAUDE.md')), false);
 
   const log = readInstallerLog(env);
-  assert.deepEqual(log.filter((entry) => entry.cmd === 'claude'), [], 'a Codex run must never invoke the Claude CLI');
+  assert.deepEqual(log.filter((entry) => entry.cmd !== 'npx'), DEFAULT_NATIVE_INSTALL_CALLS.filter((entry) => entry.cmd === 'codex'));
 
-  // Assert the Codex path did real work, without assuming the manifest declares
-  // a Codex *integration* — since 2026-08-20 it declares none, so the only
-  // Codex-native work left is installing skills.
   const skillAdds = log.filter((entry) => entry.cmd === 'npx' && entry.args[2] === 'add');
   assert.ok(skillAdds.length > 0, 'a Codex run must still install skills');
 
@@ -335,7 +315,7 @@ test('a Claude-only setup never runs the Codex installer or writes ~/.codex', as
   assert.equal(result.code, 0, result.stderr);
   assert.ok(existsSync(join(env.claude, 'CLAUDE.md')));
   assert.equal(existsSync(join(env.codex, 'AGENTS.md')), false);
-  assert.deepEqual(readInstallerLog(env).filter((entry) => entry.cmd === 'codex'), []);
+  assert.deepEqual(readInstallerLog(env).filter((entry) => entry.cmd !== 'npx'), DEFAULT_NATIVE_INSTALL_CALLS.filter((entry) => entry.cmd === 'claude'));
 });
 
 // Category opt-outs have to reach the child processes, not merely the report.
