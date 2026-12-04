@@ -9,7 +9,7 @@ import type { MachineReport, Observed, Step } from '@nortuscc/machine';
 import { installChoices, parseInstallFlags, reviewLines, runInstall, type InstallFlags } from '../src/install.ts';
 import { openMachine } from '../src/machine.ts';
 import type { Choice } from '../src/select.ts';
-import { installerCalls, machine, probeCalls, writeFakeBin, type Machine } from './support/cli.ts';
+import { DEFAULT_NATIVE_INSTALL_CALLS, installerCalls, machine, probeCalls, writeFakeBin, type Machine } from './support/cli.ts';
 
 // --- flags -------------------------------------------------------------------
 
@@ -280,19 +280,17 @@ test('--yes takes the ticked rows without opening the picker or asking', async (
   const never = async (): Promise<never> => { throw new Error('must not be called'); };
   const result = await install(m, parseInstallFlags(['--yes', '--no-skills']), { select: never, confirm: never, isTTY: true });
   assert.equal(result.code, 0, result.err);
-  assert.deepEqual(installerCalls(m), [
-    { cmd: 'claude', args: ['plugin', 'install', 'superpowers@claude-plugins-official'] },
-    { cmd: 'codex', args: ['plugin', 'add', 'superpowers@openai-curated-remote'] },
-  ]);
+  assert.deepEqual(installerCalls(m), DEFAULT_NATIVE_INSTALL_CALLS);
 });
 
 test('a machine with nothing left to install says so and exits 0 without a terminal', async () => {
   const m = machine();
   assert.equal((await install(m, parseInstallFlags(['--yes', '--no-skills']))).code, 0);
+  const calls = installerCalls(m);
   const again = await install(m, parseInstallFlags(['--no-skills']), { isTTY: false });
   assert.equal(again.code, 0, again.err);
   assert.match(again.out, /nothing to install; everything selected is already in place/);
-  assert.equal(installerCalls(m).length, 2);
+  assert.deepEqual(installerCalls(m), calls);
 });
 
 test('declined plugins never probe the Codex CLI', async () => {

@@ -53,6 +53,44 @@
       "default": true,
       "plugin": "superpowers@openai-curated-remote",
       "note": "Ships from openai-curated-remote, the official catalog Codex serves itself."
+    },
+    {
+      "id": "dart-flutter-marketplace-claude",
+      "label": "Dart and Flutter marketplace",
+      "target": "claude",
+      "type": "marketplace",
+      "default": true,
+      "marketplace": "flutter/agent-plugins",
+      "name": "dart-flutter",
+      "note": "Official Flutter marketplace for Claude Code."
+    },
+    {
+      "id": "dart-flutter-marketplace-codex",
+      "label": "Dart and Flutter marketplace",
+      "target": "codex",
+      "type": "marketplace",
+      "default": true,
+      "marketplace": "flutter/agent-plugins",
+      "name": "dart-flutter",
+      "note": "Official Flutter marketplace for Codex."
+    },
+    {
+      "id": "dart-flutter-claude",
+      "label": "Dart and Flutter",
+      "target": "claude",
+      "type": "plugin",
+      "default": true,
+      "plugin": "dart-flutter@dart-flutter",
+      "note": "Bundles Dart and Flutter skills and the Dart MCP server."
+    },
+    {
+      "id": "dart-flutter-codex",
+      "label": "Dart and Flutter",
+      "target": "codex",
+      "type": "plugin",
+      "default": true,
+      "plugin": "dart-flutter@dart-flutter",
+      "note": "Bundles Dart and Flutter skills and the Dart MCP server."
     }
   ]
 }

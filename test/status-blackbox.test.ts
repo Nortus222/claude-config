@@ -278,7 +278,8 @@ test('undeclared items are reported and forgiven unless --strict', async () => {
 
 test('undeclared skips the agents\' own marketplaces and store links, and names what came from elsewhere', async () => {
   const m = await synced();
-  writeFileSync(join(m.claude, 'plugins', 'known_marketplaces.json'), JSON.stringify({ 'claude-plugins-official': {} }));
+  const marketplaces = join(m.claude, 'plugins', 'known_marketplaces.json');
+  writeFileSync(marketplaces, JSON.stringify({ ...readJson(marketplaces), 'claude-plugins-official': {} }));
   // A relative link into the store is the store, however it is spelled.
   mkdirSync(join(m.agents, 'relative-one'), { recursive: true });
   symlinkSync('../../.agents/skills/relative-one', join(m.claude, 'skills', 'relative-one'));
