@@ -20,6 +20,9 @@
   "allow": {
     "plugins": [
       "dx-devextreme@DevExpress-agent-skills",
+      "dx-dashboard@DevExpress-agent-skills",
+      "dx-reporting@DevExpress-agent-skills",
+      "dx-winforms@DevExpress-agent-skills",
       "documents@openai-primary-runtime",
       "pdf@openai-primary-runtime",
       "spreadsheets@openai-primary-runtime",

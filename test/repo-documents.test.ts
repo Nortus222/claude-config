@@ -39,11 +39,12 @@ test('both agents declare Superpowers and the Dart and Flutter plugin', () => {
 
 // `allow` silences the undeclared report where an extra is present and does nothing where it is
 // not; declaring one instead would offer it in every machine's installer.
-test('dx-devextreme and the plugins Codex bundles are allowed, never declared', () => {
+test('the DevExpress plugins and the plugins Codex bundles are allowed, never declared', () => {
   const plugins = config.allow.plugins ?? [];
   const marketplaces = config.allow.marketplaces ?? [];
   for (const plugin of [
-    'dx-devextreme@DevExpress-agent-skills',
+    'dx-devextreme@DevExpress-agent-skills', 'dx-dashboard@DevExpress-agent-skills',
+    'dx-reporting@DevExpress-agent-skills', 'dx-winforms@DevExpress-agent-skills',
     'documents@openai-primary-runtime', 'pdf@openai-primary-runtime', 'spreadsheets@openai-primary-runtime',
     'presentations@openai-primary-runtime', 'template-creator@openai-primary-runtime',
     'codex-app-tools@openai-bundled', 'sites@openai-bundled', 'browser@openai-bundled',
@@ -59,7 +60,7 @@ test('dx-devextreme and the plugins Codex bundles are allowed, never declared', 
   assert.ok(!marketplaces.includes('openai-curated-remote'));
   const text = (value: unknown) => (typeof value === 'string' ? value : '');
   const extras = declared.filter((d) =>
-    text(d.plugin).startsWith('dx-devextreme') || text(d.marketplace).includes('DevExpress')
+    text(d.plugin).endsWith('@DevExpress-agent-skills') || text(d.marketplace).includes('DevExpress')
     || text(d.plugin).endsWith('@openai-bundled') || text(d.plugin).endsWith('@openai-primary-runtime'));
   assert.deepEqual(extras, []);
 });
