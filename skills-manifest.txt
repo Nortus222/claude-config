@@ -74,16 +74,9 @@ unslop
 
 [heygen-com/hyperframes] optional
 hyperframes
-hyperframes-animation
-hyperframes-audio
 hyperframes-cli
-hyperframes-core
-hyperframes-creative
-hyperframes-keyframes
 hyperframes-registry
-hyperframes-studio
 media-use
-product-launch-video
 
 [humanlayer/skills]
 show-me
@@ -104,7 +97,6 @@ improve-codebase-architecture
 pr
 prototype
 research
-resolving-merge-conflicts
 retro
 setup-matt-pocock-skills
 tdd
