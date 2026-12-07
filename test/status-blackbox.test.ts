@@ -5,6 +5,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { parseSkillsManifest } from '@nortuscc/profile-engine';
 import { git, machine, probeCalls, readJson, runCli, type Machine } from './support/cli.ts';
 
 // `nortuscc status` from the outside: a temp machine, a temp repo and fake installers. Every
@@ -79,7 +80,11 @@ test('a synced machine is in agreement, and status changes nothing in its home',
   assert.doesNotMatch(result.stdout, /settings\.json#/);
   assert.match(result.stdout, /all declared\s+installed/);
   // Unselected optional skills are informational and need no repair.
-  assert.match(result.stdout, /optional\s+5\s+deploy-mobile-apps, emws-api, explain, share-artifacts, telemetry-review/);
+  const optionalSkills = parseSkillsManifest(read(join(m.repo, 'skills-manifest.txt')))
+    .filter((group) => group.optional)
+    .flatMap((group) => group.skills);
+  const optionalRow = result.stdout.match(/^ {2}optional\s+(\d+)\s+(.+)$/m);
+  assert.deepEqual(optionalRow?.slice(1), [String(optionalSkills.length), optionalSkills.join(', ')]);
   assert.doesNotMatch(result.stdout, /apply --install/);
   assert.match(result.stdout, /all categories\s+declared/);
   assert.match(result.stdout, AGREEMENT);
