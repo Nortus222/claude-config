@@ -1,8 +1,9 @@
 export const VERBS = ['setup', 'status', 'apply', 'capture', 'sync', 'pull', 'push', 'update', 'uninstall', 'keep-local'];
 
-// Removed commands. They still reach src/main.ts, which retires a leftover agent login service
-// (that service runs `agent run`) and says the command is gone.
+// Removed commands. In a checkout they still reach src/main.ts, which retires a leftover agent login
+// service (that service runs `agent run`) before it says the command is gone.
 export const RETIRED = ['agent', 'machines'];
+export const retiredMessage = (verb) => `nortuscc: '${verb}' was removed; run 'nortuscc --help' for the commands that remain`;
 
 export const USAGE = `nortuscc — keep this machine in agreement with claude-config
 
