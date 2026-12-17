@@ -12,6 +12,7 @@ const fields = {
   settings: Schema.optional(Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown))),
   skills: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
   integrations: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
+  keepLocal: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 };
 const OverridesDocument = Schema.Struct({ version: Schema.Literal(1), ...fields });
 

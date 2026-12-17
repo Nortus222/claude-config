@@ -2,11 +2,12 @@ import { join } from 'node:path';
 import { Effect } from 'effect';
 import { parseSkillsManifest, type Target } from '@nortuscc/profile-engine';
 import {
-  authorDigest, AuthorUnavailable, bindAuthorCheckout, prepareCapture, captureDomains, CAPTURE_MANIFEST_STEP as MANIFEST_STEP, Fs, MANIFEST_FILE, selectAll,
+  authorDigest, AuthorUnavailable, bindAuthorCheckout, canonical, OverridesStore, prepareCapture, captureDomains, CAPTURE_MANIFEST_STEP as MANIFEST_STEP, Fs, MANIFEST_FILE, selectAll,
 } from '@nortuscc/machine';
 import { checkoutGroups, decodeSyncState } from '@nortuscc/sync';
 import { parseConfigMode, resolveConfigMode, SKIPPED_LABEL, SKIPPED_NOTE, SKIPPED_STATE } from '../config-mode.ts';
 import { CONFLICT_NOTE, fileOutcomes, UNPARSEABLE_NOTE } from '../config-rows.ts';
+import { keptLocalRow } from '../keep-local.ts';
 import { openCheckout, refuseInvalidOverrides, runCommand, runPlan, type CliServices, type Opened } from '../machine.ts';
 import { formatRow, section } from '../report.ts';
 import { parseTarget, selectedTargets } from '../targets.ts';
@@ -44,8 +45,11 @@ export function capture(
       console.error('nortuscc: configuration could not be read; nothing was captured.');
       return { code: 1, captured: [] };
     }
+    // Under the apply lock: a hold or a keep-local recorded since this run read them stops the capture.
+    const overrides = yield* OverridesStore;
     const domains = yield* captureDomains(prepared, input.signal, undefined, Effect.gen(function* () {
       if (authorDigest(yield* fs.readBytes(syncPath)) !== holdsDigest) return yield* Effect.fail(new AuthorUnavailable());
+      if (canonical((yield* overrides.read).value) !== canonical(opened.overrides.value)) return yield* Effect.fail(new AuthorUnavailable());
     }));
     const ran = yield* runPlan(planned, report, domains, { signal: input.signal });
 
@@ -89,6 +93,10 @@ export function capture(
       } else {
         lines.push(formatRow(file.dest, 'skipped'));
       }
+    }
+    for (const file of input.manageConfig ? opened.desired.files.filter((f) => input.targets.includes(f.target)) : []) {
+      const kept = yield* keptLocalRow(opened, file);
+      if (kept) lines.push(formatRow(kept.dest, kept.state, kept.note));
     }
 
     const written = ran.results.find((r) => r.step === MANIFEST_STEP);

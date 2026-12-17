@@ -56,7 +56,8 @@ test('droppedOnSwitch lists holds and overrides for items missing from the new p
   assert.deepEqual(sync.droppedOnSwitch({ to, holds: { [FILE]: 'a', 'integration:gone': 'b' }, overrides: {
     manageConfig: false, configTargets: ['codex'], skillAdditions: [{ source: 'a/b', name: 'mine', targets: ['codex'] }],
     settings: { 'claude:settings.json': { theme: 'dark', gone: true } }, skills: { tdd: false, gone: true }, integrations: { hk: false, gone: true },
-  } }), { holds: ['integration:gone'], overrides: ['integrations.gone', 'settings.claude:settings.json.gone', 'skills.gone'] });
+    keepLocal: { 'claude:CLAUDE.md': 'h', 'claude:gone.md': 'h' },
+  } }), { holds: ['integration:gone'], overrides: ['integrations.gone', 'keepLocal.claude:gone.md', 'settings.claude:settings.json.gone', 'skills.gone'] });
 });
 
 test('resolved values include enablement and referenced hook bytes but ignore provenance', () => {

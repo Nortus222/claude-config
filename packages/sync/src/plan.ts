@@ -28,7 +28,7 @@ export const incomingChanges = (input: {
 const hasOwnKey = (record: Readonly<Record<string, unknown>> | undefined, key: string) =>
   record !== undefined && Object.hasOwn(record, key);
 
-// The overrides entry that shadows an item on this machine, as a dotted path; files have none.
+// The overrides entry that shadows an item on this machine, as a dotted path.
 export const overrideOf = (itemId: string, overrides: MachineOverrides): string | undefined => {
   const ref = parseItemId(itemId);
   if (ref?.kind === 'setting') {
@@ -36,6 +36,7 @@ export const overrideOf = (itemId: string, overrides: MachineOverrides): string 
   }
   if (ref?.kind === 'skill') return hasOwnKey(overrides.skills, ref.name) ? `skills.${ref.name}` : undefined;
   if (ref?.kind === 'integration') return hasOwnKey(overrides.integrations, ref.id) ? `integrations.${ref.id}` : undefined;
+  if (ref?.kind === 'file') return hasOwnKey(overrides.keepLocal, ref.fileId) ? `keepLocal.${ref.fileId}` : undefined;
   return undefined;
 };
 
@@ -51,7 +52,7 @@ const dropKey = <T>(record: Readonly<Record<string, T>> | undefined, key: string
   return Object.keys(rest).length > 0 ? rest : undefined;
 };
 
-const setField = (overrides: MachineOverrides, field: 'settings' | 'skills' | 'integrations', value: unknown): MachineOverrides => {
+const setField = (overrides: MachineOverrides, field: 'settings' | 'skills' | 'integrations' | 'keepLocal', value: unknown): MachineOverrides => {
   const next: Record<string, unknown> = { ...overrides };
   if (value === undefined) delete next[field];
   else next[field] = value;
@@ -70,6 +71,7 @@ export const withoutOverride = (overrides: MachineOverrides, itemId: string): Ma
   }
   if (ref.kind === 'skill') return setField(overrides, 'skills', dropKey(overrides.skills, ref.name));
   if (ref.kind === 'integration') return setField(overrides, 'integrations', dropKey(overrides.integrations, ref.id));
+  if (ref.kind === 'file') return setField(overrides, 'keepLocal', dropKey(overrides.keepLocal, ref.fileId));
   return overrides;
 };
 

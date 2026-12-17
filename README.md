@@ -147,6 +147,7 @@ this ships.
 | `capture` | Machine → repo, including regenerating the skills manifest |
 | `pull` | `git pull --ff-only`; reinstalls the runtime dependencies when `package-lock.json` changed, then applies. Reports new integrations; installs them only with `--install` |
 | `push -m MSG` | Capture, then commit and push only what changed |
+| `keep-local <file-id>...` | Keep this machine's own copy of a managed file; `--release` manages it from the repo again (see below) |
 | `uninstall --yes [--force]` | Restore or remove managed configuration, then switch the machine to skills-only mode |
 
 Conflict resolution: `apply --take-repo` discards the local version;
@@ -154,6 +155,28 @@ Conflict resolution: `apply --take-repo` discards the local version;
 matches its own direction — `apply --take-local` and `capture --take-repo`
 would silently do nothing useful, so both are refused outright with a message
 pointing at the command that actually supports them.
+
+### Keeping a machine's own copy of a file
+
+A machine whose `CLAUDE.md` or `AGENTS.md` intentionally differs from the
+shared one — extra machine-only rules, say — keeps its own copy instead of
+resolving the conflict every time:
+
+```bash
+nortuscc keep-local claude:CLAUDE.md codex:AGENTS.md
+```
+
+From then on `apply`, `pull`, `sync` and `setup` never write those files and
+never count them as conflicts, so `apply --install` goes on to install what is
+missing; `capture` and `push` never copy them into the repo, even with
+`--take-local`. `status` lists each as `kept-local` and stays in agreement.
+When the repo's copy changes, `status` says so (and `sync` shows it as a
+conflict with your `keepLocal` override): merge the shared changes into your
+copy by hand, then run `nortuscc keep-local <file-id>` again to record the
+repo's current copy as seen. `nortuscc keep-local --release <file-id>` manages
+the file from the repo again; `status` then shows what it needs, usually a
+conflict for `apply --take-repo` or `capture --take-local`. File ids are the
+`id`s in `packages/profile-engine/src/files.json`.
 
 `apply --skills` still works as a deprecated alias for installing missing
 skills; it prints one warning and points at `--install`.
@@ -273,7 +296,8 @@ never leave a half-parsed file that makes every managed file look unsynced.
 synced file or settings key.
 
 This machine's choices live beside it in `overrides.json`: whether configuration
-is managed (`manageConfig`) and for which agents (`configTargets`). Setup's picker,
+is managed (`manageConfig`), for which agents (`configTargets`), and which files
+it keeps as its own (`keepLocal`, written by `nortuscc keep-local`). Setup's picker,
 `--skills-only`, `--no-skills-only` and `uninstall` write it; `--with-config` never
 does. A `state.json` from an older release that still carries `skillsOnly` or
 `configTargets` is honoured, and the first state write moves those choices into

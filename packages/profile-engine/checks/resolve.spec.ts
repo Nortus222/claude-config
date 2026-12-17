@@ -60,6 +60,15 @@ test('configTargets manages only the named agents', () => {
   }
 });
 
+test('keepLocal leaves only the named files unmanaged, decided by the machine; an undeclared file is an issue', () => {
+  const config = resolveProfile({ base, overrides: machine({ keepLocal: { 'claude:CLAUDE.md': 'h', 'claude:NOPE.md': 'h' } }) });
+  for (const f of config.files) {
+    assert.equal(f.managed, f.id !== 'claude:CLAUDE.md', f.id);
+    assert.equal(f.from.layer === 'machine', f.id === 'claude:CLAUDE.md', f.id);
+  }
+  assert.deepEqual(config.issues.map((i) => i.path), ['keepLocal.claude:NOPE.md']);
+});
+
 test('a settings override replaces an owned value and only that value', () => {
   const config = resolveProfile({
     base,

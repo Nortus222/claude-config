@@ -65,6 +65,8 @@ export type MachineOverrides = {
   readonly settings?: Readonly<Record<string, Settings>>;
   readonly skills?: Readonly<Record<string, boolean>>;
   readonly integrations?: Readonly<Record<string, boolean>>;
+  // Files this machine keeps as it has them, each with the hash of the repo copy it last reconciled with.
+  readonly keepLocal?: Readonly<Record<string, string>>;
 };
 
 export type ResolvedFile = FileEntry & {

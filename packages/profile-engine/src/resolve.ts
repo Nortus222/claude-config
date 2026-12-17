@@ -45,6 +45,9 @@ export function resolveProfile({
       complain(`settings.${fileId}`, `'${fileId}' is not a settings document the profile declares`);
     }
   }
+  for (const fileId of Object.keys(chosen.keepLocal ?? {})) {
+    if (!base.files.some((f) => f.id === fileId)) complain(`keepLocal.${fileId}`, `'${fileId}' is not a file the profile declares`);
+  }
   const files = base.files.map((file) => resolveFile(file, base, chosen, machine, complain, layers?.files.get(file.id)));
 
   const additions = chosen.skillAdditions ?? [];
@@ -111,8 +114,9 @@ function resolveFile(
   complain: (path: string, message: string) => void,
   layer?: { readonly managed: boolean; readonly from: Origin },
 ): ResolvedFile {
-  const decided = chosen.manageConfig !== undefined || chosen.configTargets !== undefined;
-  const managed = layer?.managed !== false && chosen.manageConfig !== false && (chosen.configTargets?.includes(file.target) ?? true);
+  const keptLocal = own(chosen.keepLocal, file.id) !== undefined;
+  const decided = keptLocal || chosen.manageConfig !== undefined || chosen.configTargets !== undefined;
+  const managed = !keptLocal && layer?.managed !== false && chosen.manageConfig !== false && (chosen.configTargets?.includes(file.target) ?? true);
   const resolved: ResolvedFile = { ...file, managed, from: decided ? machine : layer?.from ?? { layer: 'base', source: FILES_SOURCE } };
   if (file.mode !== 'merge-keys') return resolved;
 

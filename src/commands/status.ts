@@ -10,6 +10,7 @@ import { incoming, readCheckoutCoherence, revParse, type CheckoutRelation } from
 import { cliVersion, type CliVersion } from '../cli-version.ts';
 import { parseConfigMode, resolveConfigMode, SKIPPED_LABEL, SKIPPED_NOTE, SKIPPED_STATE } from '../config-mode.ts';
 import { CHECKOUT, domainsFor, forTargets, openDesired, runCommand, type CliServices, type CodexStateRead, type Opened } from '../machine.ts';
+import { keptLocalRow } from '../keep-local.ts';
 import { confirm as realConfirm } from '../prompt.ts';
 import { formatRow, labelWidth, section } from '../report.ts';
 import { parseTarget, selectedTargets, type TargetChoice } from '../targets.ts';
@@ -183,7 +184,10 @@ function report(opened: Opened, input: {
       const inspected = yield* inspect(desired, [domains.config]);
       configErrors = inspected.probeErrors;
       const files = desired.files.filter((f) => targets.includes(f.target) && configTargets.includes(f.target));
-      for (const file of files) rows.push(...fileRows(file, inspected.items, desired));
+      for (const file of files) {
+        const kept = yield* keptLocalRow(opened, file);
+        rows.push(...(kept ? [kept] : fileRows(file, inspected.items, desired)));
+      }
     }
     for (const error of configErrors) console.error(`nortuscc: ${error}`);
     const width = labelWidth(rows.map((r) => r.dest));
