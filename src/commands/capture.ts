@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { Effect } from 'effect';
 import { parseSkillsManifest, type Target } from '@nortuscc/profile-engine';
 import {
-  authorDigest, AuthorUnavailable, bindAuthorCheckout, prepareCapture, captureDomains, CAPTURE_MANIFEST_STEP as MANIFEST_STEP, Fs, MANIFEST_FILE, selectAll,
+  authorDigest, AuthorUnavailable, bindAuthorCheckout, canonical, OverridesStore, prepareCapture, captureDomains, CAPTURE_MANIFEST_STEP as MANIFEST_STEP, Fs, MANIFEST_FILE, selectAll,
 } from '@nortuscc/machine';
 import { checkoutGroups, decodeSyncState } from '@nortuscc/sync';
 import { parseConfigMode, resolveConfigMode, SKIPPED_LABEL, SKIPPED_NOTE, SKIPPED_STATE } from '../config-mode.ts';
@@ -45,8 +45,11 @@ export function capture(
       console.error('nortuscc: configuration could not be read; nothing was captured.');
       return { code: 1, captured: [] };
     }
+    // Under the apply lock: a hold or a keep-local recorded since this run read them stops the capture.
+    const overrides = yield* OverridesStore;
     const domains = yield* captureDomains(prepared, input.signal, undefined, Effect.gen(function* () {
       if (authorDigest(yield* fs.readBytes(syncPath)) !== holdsDigest) return yield* Effect.fail(new AuthorUnavailable());
+      if (canonical((yield* overrides.read).value) !== canonical(opened.overrides.value)) return yield* Effect.fail(new AuthorUnavailable());
     }));
     const ran = yield* runPlan(planned, report, domains, { signal: input.signal });
 

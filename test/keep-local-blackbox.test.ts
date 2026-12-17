@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { git, installerCalls, machine, pushUpstream, readJson, runCli, syncedMachine, type Machine } from './support/cli.ts';
+import { Effect } from 'effect';
+import { capture } from '../src/commands/capture.ts';
+import { openCheckout } from '../src/machine.ts';
+import { cliEnv, git, installerCalls, machine, pushUpstream, readJson, runCli, syncedMachine, type Machine } from './support/cli.ts';
 
 // `nortuscc keep-local`: a machine keeps its own copy of a managed file. The case it exists for is a
 // machine whose CLAUDE.md and AGENTS.md carry machine-only rules while the repo's copies move on.
@@ -50,6 +53,23 @@ test('capture --take-local and push never copy a kept-local file into the repo',
   assert.equal(read(join(m.repo, 'codex', 'AGENTS.md')), LOCAL_RULES);
 });
 
+test('a capture that read overrides before keep-local ran captures nothing', async () => {
+  const m = machine();
+  assert.equal((await runCli(m, ['apply'])).code, 0);
+  diverge(m);
+  const env = process.env;
+  process.env = cliEnv(m);
+  try {
+    const opened = await Effect.runPromise(openCheckout());
+    assert.equal((await runCli(m, ['keep-local', 'claude:CLAUDE.md'])).code, 0);
+    const run = capture(opened, { targets: ['claude'], takeLocal: true, allowShrink: true, manageConfig: true, signal: new AbortController().signal });
+    assert.equal((await Effect.runPromise(run.pipe(Effect.provide(opened.layer)))).code, 1);
+  } finally {
+    process.env = env;
+  }
+  assert.equal(read(join(m.repo, 'claude', 'CLAUDE.md')), '# shared rules, revised\n');
+});
+
 test('status reports a kept-local file in agreement, and says when the repo\'s copy changed since', async () => {
   const m = machine();
   await syncedMachine(m);
@@ -71,6 +91,20 @@ test('status reports a kept-local file in agreement, and says when the repo\'s c
   // Keeping it again records the repo's current copy as seen.
   assert.equal((await runCli(m, ['keep-local', 'claude:CLAUDE.md'])).code, 0);
   assert.match((await runCli(m, ['status'])).stdout, /CLAUDE\.md\s+kept-local\s+this machine keeps its own copy/);
+});
+
+test('status compares a kept-local file with the checkout\'s copy, even while it is held at an older one', async () => {
+  const m = machine();
+  await syncedMachine(m);
+  const first = git(m.repo, 'rev-parse', 'HEAD');
+  diverge(m);
+  assert.equal((await runCli(m, ['keep-local', 'claude:CLAUDE.md'])).code, 0);
+  mkdirSync(m.state, { recursive: true });
+  writeFileSync(join(m.state, 'sync.json'), JSON.stringify({ version: 1, held: { 'file:claude:CLAUDE.md': first } }) + '\n');
+  assert.match((await runCli(m, ['status'])).stdout, /CLAUDE\.md\s+kept-local\s+this machine keeps its own copy/);
+  writeFileSync(join(m.repo, 'claude', 'CLAUDE.md'), '# shared rules, revised again\n');
+  git(m.repo, 'commit', '-qam', 'revise again');
+  assert.match((await runCli(m, ['status'])).stdout, /CLAUDE\.md\s+kept-local\s+the repo's copy changed/);
 });
 
 test('sync keeps a kept-local file, and shows its incoming change as a conflict with the override', async () => {

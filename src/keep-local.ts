@@ -6,9 +6,9 @@ import type { Opened } from './machine.ts';
 
 export const KEPT_LOCAL = 'kept-local';
 
-// The hash of the repo's copy of `file` as apply would write it, or undefined when the repo lacks it.
+// The hash of the checkout's copy of `file` (not a held one), or undefined when the checkout lacks it.
 export const repoHash = (opened: Opened, file: ResolvedFile) =>
-  Effect.map(Fs.use((fs) => fs.readText(join(opened.paths.repo, file.src))), (text) => contentHash(file, text));
+  Effect.map(Fs.use((fs) => fs.readText(join(opened.checkout, file.src))), (text) => contentHash(file, text));
 
 // A kept-local file's row: quiet while the repo's copy is the one keep-local recorded, and a
 // prompt to merge by hand once it has moved on. Undefined for a file this machine does not keep.
