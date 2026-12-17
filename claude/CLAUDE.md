@@ -18,10 +18,15 @@ or `CLAUDE.md` supply project-specific commands, PR targets, and any stricter ru
   that must use subagents under these rules, and carries scope, source references, dependencies,
   base, PR target, assigned implementation and review models and reasoning levels, verification,
   and a completion condition.
-- Implementation threads own their assigned track and break its work into bounded tasks, using
-  subagents for implementation, research, and independent review under the assigned model and
-  reasoning rules. They return proposed new tracks and cross-track decisions to the orchestrator
-  instead of launching more top-level threads.
+- Implementation threads own their assigned track and run it:
+  1. Split the work into bounded tasks and record the base commit.
+  2. For each task, dispatch one implementer subagent with a brief: scope, files, and acceptance
+     checks. It implements, runs targeted tests, and commits. Do a task inline when it is smaller
+     than its brief.
+  3. Check each report against its acceptance checks; send gaps back to the same implementer.
+  4. After the last task, run the repository's final checks and the track's whole-branch review.
+  Return proposed new tracks and cross-track decisions to the orchestrator instead of launching more
+  top-level threads.
 - Within a track, use native subagents when provider, model, and settings meet the current T3 native
   dispatch rules. Use `delegate_task` for cross-provider models, requested settings, isolated child
   workspaces, or background work. A delegated child is not a new implementation track.
@@ -30,10 +35,12 @@ or `CLAUDE.md` supply project-specific commands, PR targets, and any stricter ru
 - The orchestrator collects track reports through `t3_thread_read` or the supported thread wait,
   reconciles the combined result against the original request, and continues until complete or blocked
   on a decision that requires me. Follow delegate completion instructions separately.
-- Unless I or the assigned task specify otherwise, apply these model and reasoning defaults to each
-  implementation track and its implementation/review children, based on the planning thread:
-  - Claude Opus planning thread: use Claude Opus 5.5 for implementation and GPT-6.2 Sol for code review.
-  - GPT Sol planning thread: use GPT-6.2 Sol for both implementation and code review.
+- Unless I or the assigned task specify otherwise, apply these model defaults to each implementation
+  thread and its whole-branch review, based on the planning thread:
+  - Claude Opus planning thread: Claude Opus 5.5 runs the implementation thread; GPT-6.2 Sol reviews.
+  - GPT Sol planning thread: GPT-6.2 Sol runs the implementation thread and reviews.
+- The implementation thread chooses each subagent's model and reasoning per task: the cheapest model
+  that will do the task reliably.
 - For Claude Opus 5.5, use medium reasoning for bounded changes with established patterns; use high
   reasoning for broad changes, architectural decisions, or complex debugging.
 - Always use high reasoning for GPT-6.2 Sol.
@@ -66,6 +73,23 @@ or `CLAUDE.md` supply project-specific commands, PR targets, and any stricter ru
 - Propose bold simplifications of the requested implementation and explain the trade-off.
 - Keep changes within scope. Make justified in-scope improvements to behavior being changed, including
   the comment rewrites below. Highlight unrelated refactors and implement them only with my approval.
+
+## Token and time budget
+
+Every turn re-reads the whole context, so spend scales with turns × context size. Spend turns on
+decisions, not on waiting or on slices of output.
+
+- Batch: send independent reads, searches, and commands in one message, or one shell command that
+  prints every slice you need. Load all needed deferred tools in one `ToolSearch` `select:` call.
+- Keep output small: send build, test, and log output to a file and print the summary and failures.
+  Read a large file once, by the range you need.
+- Wait without turns: run long commands in the background (Claude Code: `run_in_background`) and
+  wait with `t3_background_wait` or one until-loop, rather than repeated `sleep`/`tail`/`ps` checks.
+  Wait on threads and delegates with timeouts of 15 minutes or more.
+- Keep orchestrators thin: delegate exploration, log digging, and device runs to subagents that return
+  conclusions; read track reports, not transcripts.
+- On devices, drive and assert with `agent-device snapshot` text; screenshot only when the visual
+  itself is the evidence.
 
 ## Communication
 
@@ -141,10 +165,10 @@ running as, never a generic "AI assistant".
 - Before each commit, review `git diff HEAD` and the contents of task-related untracked files.
 - Before publishing or handing off a committed branch, review `git diff <target>...HEAD` against the
   specified PR target, plus any remaining uncommitted task changes.
-- Before an implementation track publishes its handoff, obtain an independent review from its assigned
-  review model covering requirements and code quality across `git diff <target>...HEAD` and any
-  pending task changes. Follow T3 dispatch rules; each delegate review or re-check uses a new
-  `delegate_task`. Resolve confirmed findings or report remaining findings and their reasons.
+- Each implementation track gets exactly one independent review: the whole-branch review, run once
+  by its assigned review model through a new `delegate_task` before handoff, covering requirements
+  and code quality across `git diff <target>...HEAD` and any pending task changes. Fix confirmed
+  findings and verify the fixes with tests; report findings you leave open and why.
 - Run targeted tests during implementation and the repository-required final checks. If the project has
   a full solution build, run it once after the batch's final changes. Repeat it when later changes or a
   failure invalidate that result. A project with no build step does not need an invented one.
@@ -160,9 +184,10 @@ Use the current session's skill catalog and its declared paths. Shared skills no
 `~/.agents/skills`; plugin skills use their native installations. Invoke scripts relative to the resolved
 skill directory. Do not guess paths in another agent's installation or hard-code plugin cache versions.
 
-Use `superpowers:subagent-driven-development` within a track when available. All skills must follow
-these user rules: reuse the assigned T3 workspace, preserve assigned models and reasoning levels,
-honor publication limits, and leave merging and worktree removal to the owner and T3 respectively.
+Run tracks with the procedure in Execution and orchestration, in place of
+`superpowers:subagent-driven-development`. All skills must follow these user rules: reuse the assigned
+T3 workspace, preserve assigned models and reasoning levels, honor publication limits, and leave
+merging and worktree removal to the owner and T3 respectively.
 Skip conflicting skill steps; do not create shell worktrees, substitute models, or merge locally.
 
 ## Completion and handoff
