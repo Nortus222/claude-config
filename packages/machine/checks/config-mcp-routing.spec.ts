@@ -198,3 +198,14 @@ test('restoration refuses a link target containing released routing instead of r
   assert.equal(m.read(local(m)), '# repo claude\n');
   assert.equal(m.read(target), 'original\r\n' + MCP_ROUTING_BYTES);
 });
+
+test('apply leaves the routing block in a kept-local file alone', async () => {
+  const m = configMachine(); await m.sync(); await routing(m, true);
+  const before = m.read(local(m));
+  const report = await m.report({ source: 'overrides.json', issues: [], value: { keepLocal: { [id]: hashText('# repo claude\n') } } });
+  const plan = m.plan(report, 'apply', { force: true });
+  assert.equal(plan.steps.some(s => s.key === key), false);
+  await m.execute(plan, report);
+  assert.equal(m.read(local(m)), before);
+  assert.equal(ownership(m).files[id].state, 'active');
+});
