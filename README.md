@@ -555,10 +555,6 @@ npm run typecheck
 Windows support was verified on 2026-08-12 with a full `setup` run. State
 resolved through `%APPDATA%`, and backup filenames worked without colons.
 
-## Experimental desktop fixture app
-
-[`apps/desktop`](apps/desktop/README.md) contains an isolated Tauri 2 feasibility app with a React dashboard, an Effect backend, and a bundled Bun runtime. It inspects sample settings and runs cancellable operations in temporary directories. It does not manage real agent configuration. It is an npm workspace: install with `npm ci` at the repository root.
-
 ## Skills Manager library and presets
 
 This repository declares desired skills in `skills-manifest.txt`. The private
