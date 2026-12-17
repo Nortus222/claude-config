@@ -1,4 +1,8 @@
-export const VERBS = ['setup', 'status', 'apply', 'capture', 'sync', 'pull', 'push', 'update', 'uninstall', 'keep-local', 'agent', 'machines'];
+export const VERBS = ['setup', 'status', 'apply', 'capture', 'sync', 'pull', 'push', 'update', 'uninstall', 'keep-local'];
+
+// Removed commands. They still reach src/main.ts, which retires a leftover agent login service
+// (that service runs `agent run`) and says the command is gone.
+export const RETIRED = ['agent', 'machines'];
 
 export const USAGE = `nortuscc — keep this machine in agreement with claude-config
 
@@ -55,20 +59,6 @@ Installation (setup and apply --install):
                                     then switch this machine to skills-only mode
                                     integrations, skills and the repo stay installed;
                                     --target must be all
-  agent install [--linger]          run the local agent as a login service from this checkout
-                                    --linger (Linux) keeps it running with nobody logged in
-  agent uninstall                   stop the agent and remove its login service
-  agent run                         run the agent in the foreground (the service runs this)
-  agent status                      show the running agent's policy, pause and pending items
-  agent review                      choose pending, held and drifted items and apply them
-  agent resume                      resume a paused agent
-  agent policy <auto-apply|notify|manual>
-                                    set how the agent treats accepted items
-  machines                          list my machines and whether each can be reached
-  machines skills <name|this>       the skills on a machine, with their state
-  machines install|remove <owner/repo> <skill> --on <name,...|all>
-                                    change skills on my other machines, then wait
-  machines remote on|off            allow my other machines to act on this one
 
 Examples:
   nortuscc status --target codex    report only what Codex owns

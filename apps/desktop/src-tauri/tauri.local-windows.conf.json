@@ -1,9 +1,0 @@
-{
-  "bundle": {
-    "createUpdaterArtifacts": false,
-    "targets": ["nsis"],
-    "windows": {
-      "webviewInstallMode": { "type": "skip" }
-    }
-  }
-}
