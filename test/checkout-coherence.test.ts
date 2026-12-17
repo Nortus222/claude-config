@@ -88,19 +88,6 @@ test('status works while another run holds the apply lock', async t => {
   })));
 });
 
-test('status works while an app update is pending', async t => {
-  const { f, m, env } = blackbox(t); f.state(f.A);
-  mkdirSync(join(m.state, 'agent'), { recursive: true });
-  writeFileSync(join(m.state, 'agent', 'pending-update.json'), '{}');
-  const before = snapshot(f.home);
-  const result = await runCli(m, ['status', '--target', 'claude'], { env });
-  assert.match(result.stdout, /^config$/m);
-  assert.match(result.stdout, /^skills$/m);
-  assert.deepEqual(snapshot(f.home), before);
-  assert.equal(existsSync(join(m.state, 'apply.lock')), false);
-  assert.deepEqual(installerCalls(m), []);
-});
-
 for (const command of ['update', 'sync']) {
   test(`${command} --check reports from a stale checkout while the apply lock is held`, async t => {
     const { f, m, env } = blackbox(t); f.state();

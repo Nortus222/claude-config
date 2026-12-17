@@ -169,7 +169,7 @@ const record = (input: {
       import('@nortuscc/machine').Fs | import('@nortuscc/machine').Processes | DecisionsStore | HistoryStore
     >();
     const now = new Date();
-    const snapshot = (commit: string, held: Holds, choices?: Parameters<SetupSource['Service']['effective']>[1]) =>
+    const snapshot = (commit: string, held: Holds, choices?: Parameters<SetupSource['effective']>[1]) =>
       snapshotFor({
         repo: input.paths.repo,
         stateRoot: input.paths.stateRoot,
@@ -182,10 +182,9 @@ const record = (input: {
         },
         now,
       }).pipe(Effect.provideContext(context), Effect.orDie);
-    const source: SetupSource['Service'] = {
+    const source: SetupSource = {
       fetch: Effect.succeed({ head: input.head }),
       load: () => snapshot(input.head, {}),
-      current: snapshot(input.applied, input.holds),
       effective: (decisions, choices) =>
         Effect.gen(function* () {
           const accepted = new Set(
@@ -208,7 +207,6 @@ const record = (input: {
               }),
               choices,
             ),
-            conflicts: [],
           };
         }),
     };

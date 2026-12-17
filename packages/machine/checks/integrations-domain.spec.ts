@@ -312,22 +312,19 @@ test('cancelling during an installer kills it and stops before the next step', a
   assert.equal(m.fake.calls().some((c) => c.startsWith('codex') && c !== 'codex mcp list --json'), false);
 });
 
-// The desktop backend speaks JSON lines on stdout: its installers must not inherit it.
-test('installerOutput capture runs installers with captured output; the default inherits', async () => {
+test('installers inherit the caller\'s output', async () => {
   const seen: string[] = [];
   const recording = Layer.succeed(Processes, {
     run: (command) => Effect.sync(() => { seen.push(command.output); return { code: 0, stdout: '' }; }),
   });
-  for (const installerOutput of ['capture', undefined] as const) {
-    const m = machine(installerOutput ? { installerOutput } : {});
-    const report = await m.inspect(desiredOf([CLAUDE_PLUGIN]));
-    const chosen = plan('apply', report, selectAll, [m.domain]);
-    await Effect.runPromise(
-      Stream.runCollect(execute(chosen, report, [m.domain]))
-        .pipe(Effect.provide(backupsForRun().pipe(Layer.provideMerge(Layer.mergeAll(machinePaths(m.paths), nodeFs, recording))))),
-    );
-  }
-  assert.deepEqual(seen, ['capture', 'inherit']);
+  const m = machine();
+  const report = await m.inspect(desiredOf([CLAUDE_PLUGIN]));
+  const chosen = plan('apply', report, selectAll, [m.domain]);
+  await Effect.runPromise(
+    Stream.runCollect(execute(chosen, report, [m.domain]))
+      .pipe(Effect.provide(backupsForRun().pipe(Layer.provideMerge(Layer.mergeAll(machinePaths(m.paths), nodeFs, recording))))),
+  );
+  assert.deepEqual(seen, ['inherit']);
 });
 
 test('run reports a step whose declaration is gone as failed', async () => {

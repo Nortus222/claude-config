@@ -4,10 +4,14 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Effect, Layer } from 'effect';
-import { nodeProcesses, Processes, STALL_LIMIT_ARGS, type Command } from '@nortuscc/machine';
-import { fetchTracked } from '../src/index.ts';
+import { networkGit, nodeProcesses, Processes, STALL_LIMIT_ARGS, type Command } from '../src/index.ts';
 
 const UPSTREAM = { remote: 'origin', branch: 'main', ref: 'refs/remotes/origin/main' };
+
+// A remote-tracking fetch through networkGit.
+const fetchTracked = (repo: string, upstream: typeof UPSTREAM, options: { readonly timeoutMs?: number } = {}) =>
+  networkGit(`git fetch of ${upstream.remote}/${upstream.branch}`,
+    { args: ['fetch', '--quiet', '--no-tags', upstream.remote, `+refs/heads/${upstream.branch}:${upstream.ref}`], cwd: repo }, options.timeoutMs);
 
 // Records every command; `core.sshCommand` answers `sshCommand`, or exit 1 (unset) without one.
 // The fetch itself answers `fetched`.
@@ -27,7 +31,7 @@ const recording = (sshCommand?: string, fetched: { code: number; stdout: string;
 
 const fetchCall = (calls: ReadonlyArray<Command>) => calls.find((c) => c.args.includes('fetch'))!;
 
-test('fetchTracked never prompts, aborts a stalled transfer, and captures stderr', async () => {
+test('a network fetch never prompts, aborts a stalled transfer, and captures stderr', async () => {
   const { calls, layer } = recording();
   assert.equal(await Effect.runPromise(fetchTracked('/repo', UPSTREAM).pipe(Effect.provide(layer))), undefined);
   const fetch = fetchCall(calls);
@@ -63,12 +67,6 @@ test('any other fetch failure keeps its fatal line with URL credentials removed'
   const silent = recording(undefined, { code: 1, stdout: '', stderr: '' });
   assert.equal(await Effect.runPromise(fetchTracked('/repo', UPSTREAM).pipe(Effect.provide(silent.layer))),
     'git fetch of origin/main exited with code 1');
-});
-
-test('fetchTracked keeps a configured core.sshCommand and adds batch mode to it', async () => {
-  const { calls, layer } = recording('ssh -i k');
-  await Effect.runPromise(fetchTracked('/repo', UPSTREAM).pipe(Effect.provide(layer)));
-  assert.equal(fetchCall(calls).env?.GIT_SSH_COMMAND, 'ssh -i k -o BatchMode=yes');
 });
 
 const alive = (pid: number) => {

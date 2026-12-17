@@ -12,7 +12,6 @@ import { SKILL_AGENTS, addCommand, missingSkillsNote, removeCommand, runInstalle
 import { MANIFEST_FILE, emitManifest, groupsOf, manifestOutcome, sourceOf, updateManifestGroups } from './manifest.ts';
 import { lockRef, offPinNote, pinnedSource, pinsBySource, short, splitPinned } from './pins.ts';
 import { additionLockEntry, installedSkillNames, matchSkillName, readExposure, readSkillLock, readSkillLockEvidence, sameSkillName, skillLockPath, skillExposure } from './store.ts';
-import { hasVerifiedAdoption } from './upstream.ts';
 import { verifyPinned } from './verify.ts';
 
 const STORE_UNREADABLE = 'store unreadable';
@@ -233,7 +232,7 @@ const addSkills = (source: string, installSource: string, names: ReadonlyArray<s
 // `review` names the bundled scripts of a verified install. When the installer fails, the skills whose lock now
 // records the sha are still verified (it may have written them) and a mismatch removed; the rest are left alone.
 // A skill the pinned commit lacks fails the step by name and is never verified; the others still install.
-const installPinned = (source: string, sha: string, names: ReadonlyArray<string>, targets: ReadonlyArray<Target>, scopedRemoval = false) =>
+const installPinned = (source: string, sha: string, names: ReadonlyArray<string>, targets: ReadonlyArray<Target>) =>
   Effect.gen(function* () {
     yield* preserveAll(names);
     const added = yield* addSkills(source, pinnedSource(source, sha), names, targets, sha);
@@ -244,7 +243,7 @@ const installPinned = (source: string, sha: string, names: ReadonlyArray<string>
     let removal = '';
     if (failed.size > 0) {
       const bad = sortedUnique(failed.keys());
-      const removed = yield* runInstaller(removeCommand(bad, scopedRemoval ? targets : undefined));
+      const removed = yield* runInstaller(removeCommand(bad));
       const problems = bad.map((n) => failed.get(n)![0]).join('; ');
       removal = `${removed.ok ? 'removed' : 'could not remove'} ${bad.join(', ')}: does not match ${short(sha)} (${problems})`;
     }
@@ -271,12 +270,12 @@ const addUnpinned = (source: string, skills: ReadonlyArray<string>, targets: Rea
 
 // Re-adds every scoped skill a readable target cannot load, at its source's pin when it has one.
 // An unreadable target is reported, never repaired.
-const reExpose = (step: Step, report: MachineReport, scopedRemoval = false) => Effect.gen(function* () {
+const reExpose = (step: Step, report: MachineReport) => Effect.gen(function* () {
   const installed = yield* installedSkillNames;
   const additions = new Set(report.desired.skills.filter(s => s.targets !== undefined).map(s => s.name));
   const disabled = new Set(report.desired.skills.filter(s => !s.install && s.from.layer === 'machine').map(s => s.name));
   // Installed names, which a declared name may differ from in case.
-  const scope = sortedUnique((scopedRemoval ? skillNamesOf(step) : [...report.desired.skills.map(s => s.name),...skillNamesOf(step)])
+  const scope = sortedUnique([...report.desired.skills.map(s => s.name), ...skillNamesOf(step)]
     .filter(n => !additions.has(n) && !disabled.has(n)).flatMap(n => matchSkillName(installed, n) ?? []));
   const lock = yield* readSkillLock;
   const pins = pinsBySource(report.desired);
@@ -296,7 +295,7 @@ const reExpose = (step: Step, report: MachineReport, scopedRemoval = false) => E
     const skills = bySource.get(source)!;
     const sha = pins.get(source);
     const result: { ok: boolean; note?: string; review?: string } = sha
-      ? yield* installPinned(source, sha, skills, readable, scopedRemoval)
+      ? yield* installPinned(source, sha, skills, readable)
       : yield* addUnpinned(source, skills, readable);
     if (result.ok) {
       count += skills.length;
@@ -334,44 +333,25 @@ const writeManifest = (report: MachineReport) => Effect.gen(function* () {
   return { ok: true, note: `written — ${outcome.reason}` };
 });
 
-const runSkillStep = (step: Step, report: MachineReport, scopedTargets?: readonly Target[]): Effect.Effect<StepResult, unknown, Fs | MachinePaths | Processes | Backups | FileIntegrity> =>
+const runSkillStep = (step: Step, report: MachineReport): Effect.Effect<StepResult, unknown, Fs | MachinePaths | Processes | Backups | FileIntegrity> =>
   Effect.gen(function* () {
     const names = skillNamesOf(step);
     switch (step.action) {
       case 'remove':
         if (step.key.startsWith(SKILL_STEP.disable) && names.length === 1) return yield* disableOwnedSkill(report.desired, names[0]!);
         yield* preserveAll(names);
-        {
-          const removed = yield* runInstaller(removeCommand(names, scopedTargets));
-          if (scopedTargets && removed.ok) {
-            const installed = yield* installedSkillNames;
-            if (names.some(name => installed.includes(name))) return { ok: false, note: 'Selected exposure removal ran; another native agent may retain shared content and lock metadata. Global pruning is incomplete' };
-          }
-          return removed;
-        }
+        return yield* runInstaller(removeCommand(names));
       case 'update-skills':
-        if (scopedTargets) {
-          const { lock } = yield* readSkillLockEvidence;
-          const bySource = new Map<string,string[]>();
-          for (const name of names) {
-            const entry = additionLockEntry(lock,name); const source = sourceOf(lock.skills[name]);
-            if (!entry || entry.selectorName !== name || !source || !/^[a-z0-9._-]+\/[a-z0-9._-]+$/.test(source)) return { ok: false, note: 'Exact legacy source and native selector evidence is required; resolve and preview this skill addition' };
-            bySource.set(source,[...(bySource.get(source) ?? []),name]);
-          }
-          let ok = true;
-          for (const [source,skills] of bySource) { const result = yield* addUnpinned(source,skills,scopedTargets); ok = ok && result.ok; }
-          return { ok };
-        }
         yield* preserveAll(names);
         return yield* runInstaller(updateCommand(names));
       case 'install-skills':
-        if (step.key === SKILL_STEP.expose) return yield* reExpose(step, report, scopedTargets !== undefined);
+        if (step.key === SKILL_STEP.expose) return yield* reExpose(step, report);
         if (step.key.startsWith(SKILL_STEP.install)) {
           const source = step.key.slice(SKILL_STEP.install.length);
           const targets = step.targets ?? TARGETS;
           const pinned = splitPinned(source);
           if (pinned.sha) {
-            const { ok, note } = yield* installPinned(pinned.source, pinned.sha, names, targets, scopedTargets !== undefined);
+            const { ok, note } = yield* installPinned(pinned.source, pinned.sha, names, targets);
             return { ok, note };
           }
           // A ref-less `add` also reinstalls an off-pin skill, replacing its folder.
@@ -390,14 +370,3 @@ export const skillsDomain: Domain<Fs | MachinePaths | Processes | Backups | File
   steps: skillSteps,
   run: runSkillStep,
 };
-
-// A selected shared update uses the same owners with explicit native exposure targets and no snapshot write.
-export const skillsUpdateDomain = (targets: readonly Target[]): typeof skillsDomain => ({
-  ...skillsDomain,
-  steps: (items, selection, kind, desired) => { const result = skillSteps(items,selection,kind,desired); return { ...result, steps: result.steps.filter(step => step.key !== SKILL_STEP.manifest) }; },
-  run: (step,report) => {
-    if (step.key.startsWith(SKILL_STEP.install) && skillNamesOf(step).some(name => report.items.some(item => item.label === name && item.state === 'available' && !hasVerifiedAdoption(item))))
-      return Effect.succeed({ ok:false,note:'Exact native metadata is unavailable; resolveSkillCandidate, previewChange(addSkill), then applyChange' });
-    return runSkillStep(step,report,targets);
-  },
-});

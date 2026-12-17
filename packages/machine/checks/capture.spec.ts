@@ -103,10 +103,10 @@ test('settings capture changes only the selected nested value and refuses duplic
 });
 
 test('shared capture strips owned routing bytes and leaves held configuration untouched', async () => {
- const { inspectMcpRouting, setMcpRouting, MCP_ROUTING_BYTES } = await import('../src/index.ts');
+ const { MCP_ROUTING_BLOCK_ID, MCP_ROUTING_BYTES, StateStore } = await import('../src/index.ts');
  const m = authorMachine(); await m.sync(); const desired = await m.desired();
- const before = await m.run(inspectMcpRouting(desired, 'claude:CLAUDE.md'));
- await m.run(setMcpRouting(desired, 'claude:CLAUDE.md', true, before.evidence));
+ const receipt = { fileId: 'claude:CLAUDE.md', blockId: MCP_ROUTING_BLOCK_ID, bytes: MCP_ROUTING_BYTES, state: 'active' };
+ await m.run(Effect.flatMap(StateStore, store => store.update(s => ({ ...s, mcpRouting: { version: 1, files: { 'claude:CLAUDE.md': receipt } } }))));
  m.write(join(m.paths.claude, 'CLAUDE.md'), '# captured\r\n' + MCP_ROUTING_BYTES);
  m.write(join(m.paths.codex, 'AGENTS.md'), '# held edit\n');
  const author = await m.run(bindAuthorCheckout(m.paths, ['claude/CLAUDE.md', 'codex/AGENTS.md']));

@@ -45,11 +45,10 @@ const fixture = () => {
   };
   const old = snapshot('old', 'auto'),
     head = snapshot('head', 'light');
-  const source: SetupSource['Service'] = {
+  const source: SetupSource = {
     fetch: Effect.succeed({ head: HEAD }),
     load: () => Effect.succeed(head),
-    current: Effect.succeed(old),
-    effective: () => Effect.succeed({ applied: { ...old, revision: OLD }, effective: head, conflicts: [] }),
+    effective: () => Effect.succeed({ applied: { ...old, revision: OLD }, effective: head }),
   };
   const services = Layer.mergeAll(overridesStore, syncStore, backupsForRun(new Date())).pipe(
     Layer.provideMerge(Layer.mergeAll(machinePaths(paths), nodeFs, nodeProcesses())),
@@ -184,73 +183,6 @@ test('release without a hold is explicit unchanged; holds and unrelated choices 
     );
   } finally {
     f.close();
-  }
-});
-import { tempSetup, json } from './support/repo.ts';
-import { setupSourceLayer, normalizeRepoUrl } from '../src/index.ts';
-import { SetupSource as SourceService } from '../src/index.ts';
-test('real local tentative holds retain source-wide pin consequences without writing choices or moving HEAD', async () => {
-  const setup = tempSetup(),
-    f = fixture();
-  f.paths.repo = setup.checkout;
-  const skill = 'skill:mattpocock/skills/tdd',
-    sibling = 'skill:mattpocock/skills/diagnose';
-  const offered = setup.push({
-    'skill-pins.json': json({ version: 1, pins: { 'mattpocock/skills': 'c'.repeat(40) } }),
-  });
-  mkdirSync(join(f.paths.stateRoot, 'agent'), { recursive: true });
-  writeFileSync(
-    join(f.paths.stateRoot, 'agent/setups.json'),
-    json({
-      version: 1,
-      setups: [
-        {
-          setupId: null,
-          repoUrl: normalizeRepoUrl(setup.origin),
-          checkout: setup.checkout,
-          trustedAt: new Date().toISOString(),
-        },
-      ],
-    }),
-  );
-  writeFileSync(
-    join(f.paths.stateRoot, 'state.json'),
-    json({ version: 1, files: {}, applied: { commit: setup.first } }),
-  );
-  try {
-    await f.run(
-      Effect.gen(function* () {
-        const source = yield* SourceService;
-        const prepared = yield* prepareSyncDecision({
-          source,
-          change: {
-            kind: 'syncDecision',
-            setupId: 'local',
-            revision: { kind: 'local', commit: offered },
-            itemId: skill,
-            action: 'hold',
-          },
-          overrides: {},
-          holds: {},
-          decisions: [],
-          now: new Date(),
-        });
-        assert.equal(prepared.nextHolds[skill], setup.first);
-        assert.deepEqual(prepared.sourceImpact?.skills, ['diagnose', 'tdd']);
-        assert.equal(prepared.sourceImpact?.after, 'a'.repeat(40));
-        const accepted = { ...prepared.decision, itemId: sibling, decision: 'accept' as const };
-        const withHeld = yield* source.effective([accepted], {
-          overrides: { value: {}, source: 'fixture', issues: [] },
-          holds: { [skill]: setup.first },
-        });
-        assert.equal(withHeld.effective.desired.skills.find((s) => s.name === 'diagnose')?.pin?.ref, 'a'.repeat(40));
-        assert.deepEqual(yield* (yield* SyncStore).read, {});
-        assert.equal(setup.inCheckout('rev-parse', 'HEAD'), setup.first);
-      }).pipe(Effect.provide(setupSourceLayer(f.paths))),
-    );
-  } finally {
-    f.close();
-    rmSync(setup.root, { recursive: true, force: true });
   }
 });
 test('external edits during backups refuse replacement and retain an earlier observed reset', async () => {
@@ -395,86 +327,6 @@ test('hold persistence failure leaves the completed reset and original hold with
   }
 });
 
-test('local A/B/C hold remains releasable after the added item disappears', async () => {
-  const setup = tempSetup(),
-    f = fixture();
-  f.paths.repo = setup.checkout;
-  const itemId = 'setting:claude:settings.json#model';
-  const added = setup.push({
-    'claude/settings.keys.json': json({ theme: 'auto', effortLevel: 'high', model: 'test-model' }),
-  });
-  const removed = setup.push({ 'claude/settings.keys.json': json({ theme: 'auto', effortLevel: 'high' }) });
-  const holds = { [itemId]: setup.first, 'file:claude:CLAUDE.md': setup.first };
-  mkdirSync(join(f.paths.stateRoot, 'agent'), { recursive: true });
-  writeFileSync(
-    join(f.paths.stateRoot, 'agent/setups.json'),
-    json({
-      version: 1,
-      setups: [
-        {
-          setupId: null,
-          repoUrl: normalizeRepoUrl(setup.origin),
-          checkout: setup.checkout,
-          trustedAt: new Date().toISOString(),
-        },
-      ],
-    }),
-  );
-  writeFileSync(join(f.paths.stateRoot, 'state.json'), json({ version: 1, files: {}, applied: { commit: added } }));
-  writeFileSync(join(f.paths.stateRoot, 'sync.json'), json({ version: 1, held: holds }));
-  try {
-    await f.run(
-      Effect.gen(function* () {
-        const source = yield* SourceService;
-        const input = {
-          source,
-          change: {
-            kind: 'syncDecision' as const,
-            setupId: 'local',
-            revision: { kind: 'local' as const, commit: removed },
-            itemId,
-            action: 'release' as const,
-          },
-          overrides: {},
-          holds,
-          decisions: [],
-          now: new Date(),
-        };
-        for (const action of ['accept', 'hold', 'takeTheirs'] as const)
-          assert.equal(
-            (yield* Effect.result(prepareSyncDecision({ ...input, change: { ...input.change, action } })))._tag,
-            'Failure',
-          );
-        assert.equal(
-          (yield* Effect.result(
-            prepareSyncDecision({ ...input, change: { ...input.change, revision: { kind: 'local', commit: added } } }),
-          ))._tag,
-          'Failure',
-        );
-        assert.equal((yield* Effect.result(prepareSyncDecision({ ...input, holds: {} })))._tag, 'Failure');
-        const prepared = yield* prepareSyncDecision(input);
-        assert.deepEqual(prepared.nextHolds, { 'file:claude:CLAUDE.md': setup.first });
-        const result = yield* persistSyncDecision(
-          prepared,
-          (decisions) =>
-            Effect.sync(() => {
-              assert.equal(decisions[0]?.commit, removed);
-              assert.equal(decisions[0]?.decision, 'accept');
-            }),
-          { pending: () => Effect.void, committed: () => Effect.void },
-        );
-        assert.equal(result.holdUpdated, true);
-        assert.equal(result.decision, 'recorded');
-        assert.deepEqual(yield* (yield* SyncStore).read, prepared.nextHolds);
-        assert.equal(setup.inCheckout('rev-parse', 'HEAD'), setup.first);
-      }).pipe(Effect.provide(setupSourceLayer(f.paths))),
-    );
-  } finally {
-    f.close();
-    rmSync(setup.root, { recursive: true, force: true });
-  }
-});
-
 test('only the local CLI compatibility policy permits an independent invalid integrations document', async () => {
   const f = fixture();
   try {
@@ -495,29 +347,11 @@ test('the CLI compatibility policy checks tentative desired validity without rel
     const effective = await f.run(f.source.effective([]));
     const input = { change: { kind: 'syncDecision' as const, setupId: 'local', revision: { kind: 'local' as const, commit: HEAD }, itemId: ID, action: 'accept' as const }, overrides: {}, holds: {}, decisions: [], now: new Date() };
     for (const source of ['integrations.json', 'claude/settings.keys.json']) {
-      const altered: SetupSource['Service'] = { ...f.source, effective: (_decisions, choices) => Effect.succeed(choices ? {
+      const altered: SetupSource = { ...f.source, effective: (_decisions, choices) => Effect.succeed(choices ? {
         ...effective, effective: { ...effective.effective, desired: desiredOfDocuments({ 'claude/settings.keys.json': '{"theme":"light"}', [source]: '{invalid' }) },
       } : effective) };
       assert.equal((await f.run(Effect.result(prepareSyncDecision({ ...input, source: altered }))))._tag, 'Failure');
       assert.equal((await f.run(Effect.result(prepareSyncDecision({ ...input, source: altered, validation: 'cli-independent-integrations' }))))._tag, source === 'integrations.json' ? 'Success' : 'Failure');
     }
-  } finally { f.close(); }
-});
-
-test('decision observation compares the followed profile before machine overrides', async () => {
-  const f = fixture();
-  try {
-    for (const name of ['old', 'head']) {
-      const dir = join(f.root, name);
-      mkdirSync(join(dir, 'profiles'));
-      writeFileSync(join(dir, 'skills-manifest.txt'), '[example/skills]\ntdd\n');
-      writeFileSync(join(dir, 'profiles/child.json'), json({ extends: 'base' }));
-      writeFileSync(join(dir, 'profiles/base.json'), json(name === 'head' ? { skills: { remove: [{ source: 'example/skills', names: ['tdd'] }] } } : {}));
-    }
-    const { observeSyncSource } = await import('../src/index.ts');
-    const observed = await f.run(observeSyncSource({ ...f.source, profile: 'child' }, []));
-    assert.ok(observed.changes.some(change => change.itemId === 'skill:example/skills/tdd'));
-    assert.equal(JSON.parse(observed.beforeValues.get('skill:example/skills/tdd')!).install, true);
-    assert.equal(JSON.parse(observed.afterValues.get('skill:example/skills/tdd')!).install, false);
   } finally { f.close(); }
 });

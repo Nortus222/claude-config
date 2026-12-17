@@ -1,5 +1,3 @@
-export { FILES } from './files.ts';
-
 export const PROFILE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const isProfileName = (name: string): boolean => PROFILE_NAME.test(name);
 // Supported installer source identity. URLs may spell the same public GitHub repository.

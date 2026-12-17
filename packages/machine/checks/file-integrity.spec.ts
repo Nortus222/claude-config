@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,20 +36,9 @@ test('tree digest records symlink targets without following external content', {
   assert.notEqual(await f.run(service => service.digestTree(tree)), original);
 });
 
-test('file digest matches raw binary SHA256 and Unix file/directory flush succeeds', async t => {
-  const f = fixture(t); const path = join(f.home, 'binary'); const bytes = Buffer.from([255, 0, 254, 128, 10]); writeFileSync(path, bytes);
-  assert.equal(await f.run(service => service.sha256File(path)), createHash('sha256').update(bytes).digest('hex'));
-  if (process.platform !== 'win32') {
-    await f.run(service => service.syncPath(path));
-    await f.run(service => service.syncPath(f.home));
-  }
-});
-
-test('missing files produce typed integrity failures with operation and path', async t => {
+test('a missing tree produces a typed integrity failure with operation and path', async t => {
   const f = fixture(t); const path = join(f.home, 'missing');
-  for (const operation of ['digestTree', 'sha256File', 'syncPath'] as const) {
-    const result = await f.run(service => Effect.result(service[operation](path)));
-    assert.equal(result._tag, 'Failure');
-    if (result._tag === 'Failure') { assert.ok(result.failure instanceof FsFailed); assert.equal(result.failure.path, path); assert.match(result.failure.reason, /ENOENT/); assert.ok(result.failure.op.length > 0); }
-  }
+  const result = await f.run(service => Effect.result(service.digestTree(path)));
+  assert.equal(result._tag, 'Failure');
+  if (result._tag === 'Failure') { assert.ok(result.failure instanceof FsFailed); assert.equal(result.failure.path, path); assert.match(result.failure.reason, /ENOENT/); assert.ok(result.failure.op.length > 0); }
 });

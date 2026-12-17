@@ -4,7 +4,7 @@ import { parseSettingsKeys, parseSkillsManifest, type DesiredConfig, type SkillG
 import { authorDigest, AuthorUnavailable, observedAuthorReplacement, validateAuthorBinding, type AuthorBinding, type AuthorDocument, type AuthorServices, type PreparedAuthorEdit } from './author.ts';
 import { Backups } from './backups.ts';
 import { configDomain } from './config/domain.ts';
-import { configFileId, parseDocument } from './config/observe.ts';
+import { configFileId } from './config/observe.ts';
 import { Fs } from './fs.ts';
 import { FsFailed } from './errors.ts';
 import type { MutationObserver } from './history.ts';
@@ -27,18 +27,6 @@ const heldKey = (key: string) => key.includes('#') ? `setting:${key.slice('confi
 // The author document defines ownership; values outside it never enter a capture.
 export const projectOwnedKeys = <A>(owned: Readonly<Record<string, unknown>>, values: Readonly<Record<string, A>>): Record<string, A> =>
   Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(owned, key)));
-
-export function captureFileText(file: { mode: string; src: string }, authorText: string | undefined, machineText: string): string {
-  if (file.mode !== 'merge-keys') return machineText;
-  const owned = parseSettingsKeys(authorText, file.src);
-  if (owned.issues.length || !owned.value) throw new Error(owned.issues.map(issue => issue.message).join('; ') || 'The author file owns no settings keys');
-  const local = parseDocument(machineText);
-  if (local.kind !== 'object') throw new Error('Machine settings must be a JSON object');
-  const text = JSON.stringify({ ...owned.value, ...projectOwnedKeys(owned.value, local.value) }, null, 2) + '\n';
-  const issues = parseSettingsKeys(text, file.src).issues;
-  if (issues.length) throw new Error(issues.map(issue => issue.message).join('; '));
-  return text;
-}
 
 // Preview through the same config owner using an in-memory write boundary. No baseline is persisted.
 export const prepareCapture = (input: CaptureInput): Effect.Effect<PreparedCapture, unknown, AuthorServices> => Effect.gen(function* () {
@@ -123,7 +111,7 @@ export const validateCapture = (prepared: PreparedCapture): Effect.Effect<void, 
   if (digestState(yield* peekMachineState) !== privateData.stateDigest || (privateData.installedDigest !== undefined && digestState(yield* installedSkillNames) !== privateData.installedDigest)) return yield* Effect.fail(failure());
 });
 
-// Both the CLI and app execute these guarded steps through machine.execute. The caller owns the lock.
+// The CLI executes these guarded steps through machine.execute. The caller owns the lock.
 export const captureDomains = (prepared: PreparedCapture, signal: AbortSignal, observer: MutationObserver = noop, revalidateInputs: Effect.Effect<void, unknown> = Effect.void): Effect.Effect<readonly Domain<AuthorServices | Backups>[], unknown, AuthorServices> => Effect.gen(function* () {
   const privateData = internals.get(prepared); if (!privateData) return yield* Effect.fail(failure());
   const context = yield* Effect.context<AuthorServices>();

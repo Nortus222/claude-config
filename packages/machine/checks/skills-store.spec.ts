@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Effect, Layer } from 'effect';
 import {
-  addCommand, agentSkillsDirs, installedSkillNames, machinePaths, nodeFs, Processes, readExposure, readSkillLock,
+  addCommand, additionLockEntry, agentSkillsDirs, installedSkillNames, machinePaths, nodeFs, Processes, readExposure, readSkillLock,
   installerFailure, matchSkillName, removeCommand, runInstaller, skillExposure, updateCommand, type Command,
 } from '../src/index.ts';
 
@@ -164,4 +164,10 @@ test('installerFailure otherwise keeps the last error line, bounded, with the ex
 test('runInstaller notes why the installer failed from its captured output', async () => {
   const fake = Layer.succeed(Processes, { run: () => Effect.succeed({ code: 1, stdout: '', stderr: 'npm ERR! code E404\nnpm ERR! 404 Not Found - skills@9\n' }) });
   assert.deepEqual(await Effect.runPromise(runInstaller(updateCommand(['a'])).pipe(Effect.provide(fake))), { ok: false, note: 'npm ERR! 404 Not Found - skills@9 (npx exited with 1)' });
+});
+
+test('native selector lock identity differs from folder name and rejects ambiguous sanitized aliases', () => {
+  const meta = { source: 'fixture/source' };
+  assert.deepEqual(additionLockEntry({ skills: { 'Design Review': meta } }, 'design-review'), { selectorName: 'Design Review', meta });
+  assert.equal(additionLockEntry({ skills: { 'Design Review': meta, 'Design-Review': meta } }, 'design-review'), undefined);
 });

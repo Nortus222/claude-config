@@ -8,7 +8,7 @@ import type { RevisionUnavailable, Snapshot } from './source.ts';
 import type { Holds } from './store.ts';
 
 // Where head's documents come from: the working tree (the CLI, so an author's uncommitted edit still
-// applies) or a commit's git objects (the agent, ADR 0016).
+// applies) or a commit's git objects (a sync snapshot).
 export type Head = { readonly kind: 'worktree' } | { readonly kind: 'commit'; readonly commit: string };
 
 type ComposeError = FsFailed | LaunchFailed | RevisionUnavailable | ProfileInvalid;
