@@ -27,11 +27,19 @@ test('an npx copy under node_modules is not a checkout even with .git', () => {
   assert.equal(isCheckout(dir), false);
 });
 
-test('missingRuntime is true until effect is installed', () => {
+test('missingRuntime is true until effect and every packages/ workspace are installed', () => {
   const dir = scratch();
+  const install = (name) => {
+    mkdirSync(join(dir, 'node_modules', name), { recursive: true });
+    writeFileSync(join(dir, 'node_modules', name, 'package.json'), '{}');
+  };
+  mkdirSync(join(dir, 'packages', 'agent'), { recursive: true });
+  writeFileSync(join(dir, 'packages', 'agent', 'package.json'), JSON.stringify({ name: '@nortuscc/agent' }));
+  mkdirSync(join(dir, 'packages', 'removed', 'node_modules'), { recursive: true });
   assert.equal(missingRuntime(dir), true);
-  mkdirSync(join(dir, 'node_modules', 'effect'), { recursive: true });
-  writeFileSync(join(dir, 'node_modules', 'effect', 'package.json'), '{}');
+  install('effect');
+  assert.equal(missingRuntime(dir), true, 'an older partial install left a workspace out');
+  install('@nortuscc/agent');
   assert.equal(missingRuntime(dir), false);
 });
 
