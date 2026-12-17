@@ -38,7 +38,7 @@ test('an item already at its head value is not offered', () => {
   }), []);
 });
 
-test('conflicts are the incoming items an override shadows; files never conflict', () => {
+test('conflicts are the incoming items an override shadows; a file only when kept local', () => {
   const overrides = { settings: { 'claude:settings.json': { theme: 'dark' } }, skills: { tdd: false }, integrations: { hk: false } };
   const changes = [
     change(THEME), change(EFFORT), change('skill:mattpocock/skills/tdd', 'skill'), change('integration:hk', 'integration'),
@@ -49,6 +49,8 @@ test('conflicts are the incoming items an override shadows; files never conflict
     { itemId: 'skill:mattpocock/skills/tdd', override: 'skills.tdd' },
     { itemId: 'integration:hk', override: 'integrations.hk' },
   ]);
+  assert.deepEqual(conflictsOf([change('file:claude:CLAUDE.md', 'file')], { keepLocal: { 'claude:CLAUDE.md': 'h' } }),
+    [{ itemId: 'file:claude:CLAUDE.md', override: 'keepLocal.claude:CLAUDE.md' }]);
 });
 
 test('withoutOverride drops only the entry an item conflicts with, and containers it empties', () => {
@@ -58,6 +60,8 @@ test('withoutOverride drops only the entry an item conflicts with, and container
   assert.deepEqual(withoutOverride({ settings: { 'claude:settings.json': { theme: 'dark' } } }, THEME), {});
   assert.equal(withoutOverride(overrides, 'file:claude:CLAUDE.md'), overrides);
   assert.equal(withoutOverride(overrides, 'integration:hk'), overrides);
+  assert.deepEqual(withoutOverride({ keepLocal: { 'claude:CLAUDE.md': 'h', 'codex:AGENTS.md': 'h' } }, 'file:claude:CLAUDE.md'), { keepLocal: { 'codex:AGENTS.md': 'h' } });
+  assert.deepEqual(withoutOverride({ keepLocal: { 'claude:CLAUDE.md': 'h' } }, 'file:claude:CLAUDE.md'), {});
 });
 
 test('nextHolds releases accepted items, holds skipped ones where they were, and keeps the rest', () => {

@@ -43,6 +43,8 @@ export const droppedOnSwitch = (input: { holds: Holds; overrides: MachineOverrid
     if (!input.to.skills.some(skill => skill.name === name)) overrides.push(`skills.${name}`);
   for (const id of Object.keys(input.overrides.integrations ?? {}))
     if (!ids.has(`integration:${id}`)) overrides.push(`integrations.${id}`);
+  for (const id of Object.keys(input.overrides.keepLocal ?? {}))
+    if (!input.to.files.some(file => file.id === id)) overrides.push(`keepLocal.${id}`);
   return { holds: Object.keys(input.holds).filter(id => !ids.has(id) || input.staleHolds?.includes(id)).sort(), overrides: overrides.sort() };
 };
 
@@ -55,4 +57,5 @@ export const retainedOverrides = (value: MachineOverrides, dropped: readonly str
   })) } : {}),
   ...(value.skills ? { skills: Object.fromEntries(Object.entries(value.skills).filter(([name]) => !dropped.includes(`skills.${name}`))) } : {}),
   ...(value.integrations ? { integrations: Object.fromEntries(Object.entries(value.integrations).filter(([id]) => !dropped.includes(`integrations.${id}`))) } : {}),
+  ...(value.keepLocal ? { keepLocal: Object.fromEntries(Object.entries(value.keepLocal).filter(([id]) => !dropped.includes(`keepLocal.${id}`))) } : {}),
 });

@@ -1,4 +1,4 @@
-export const VERBS = ['setup', 'status', 'apply', 'capture', 'sync', 'pull', 'push', 'update', 'uninstall', 'agent', 'machines'];
+export const VERBS = ['setup', 'status', 'apply', 'capture', 'sync', 'pull', 'push', 'update', 'uninstall', 'keep-local', 'agent', 'machines'];
 
 export const USAGE = `nortuscc — keep this machine in agreement with claude-config
 
@@ -46,6 +46,11 @@ Installation (setup and apply --install):
                                     --release takes a held item after all
   pull                              the same as sync
   push -m MSG                       capture, then commit and push
+  keep-local <file-id>...           keep this machine's own copy of a managed file:
+                                    apply, sync and capture leave it alone, and
+                                    status says when the repo's copy moves on;
+                                    run it again after merging the repo's copy by hand
+  keep-local --release <file-id>... manage the file from the repo again
   uninstall --yes [--force]         restore or remove managed configuration,
                                     then switch this machine to skills-only mode
                                     integrations, skills and the repo stay installed;

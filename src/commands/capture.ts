@@ -7,6 +7,7 @@ import {
 import { checkoutGroups, decodeSyncState } from '@nortuscc/sync';
 import { parseConfigMode, resolveConfigMode, SKIPPED_LABEL, SKIPPED_NOTE, SKIPPED_STATE } from '../config-mode.ts';
 import { CONFLICT_NOTE, fileOutcomes, UNPARSEABLE_NOTE } from '../config-rows.ts';
+import { keptLocalRow } from '../keep-local.ts';
 import { openCheckout, refuseInvalidOverrides, runCommand, runPlan, type CliServices, type Opened } from '../machine.ts';
 import { formatRow, section } from '../report.ts';
 import { parseTarget, selectedTargets } from '../targets.ts';
@@ -89,6 +90,10 @@ export function capture(
       } else {
         lines.push(formatRow(file.dest, 'skipped'));
       }
+    }
+    for (const file of input.manageConfig ? opened.desired.files.filter((f) => input.targets.includes(f.target)) : []) {
+      const kept = yield* keptLocalRow(opened, file);
+      if (kept) lines.push(formatRow(kept.dest, kept.state, kept.note));
     }
 
     const written = ran.results.find((r) => r.step === MANIFEST_STEP);

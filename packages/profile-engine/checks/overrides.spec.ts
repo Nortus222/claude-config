@@ -10,6 +10,7 @@ test('decodes a full overrides document without its version', () => {
     settings: { 'claude:settings.json': { effortLevel: 'medium' } },
     skills: { explain: true, wizard: false },
     integrations: { 'superpowers-codex': false },
+    keepLocal: { 'claude:CLAUDE.md': 'sha256:abc' },
   };
   const { version: _version, ...expected } = value;
   assert.deepEqual(decodeOverrides(value, 'overrides.json'), { value: expected, source: 'overrides.json', issues: [] });
@@ -27,6 +28,7 @@ test('a malformed document overrides nothing and reports one machine issue', () 
     { version: 1, configTargets: ['cursor'] },
     { version: 1, skills: { explain: 'yes' } },
     { version: 1, settings: { 'claude:settings.json': 'x' } },
+    { version: 1, keepLocal: { 'claude:CLAUDE.md': true } },
     [],
   ]) {
     const decoded = decodeOverrides(value, 'o');

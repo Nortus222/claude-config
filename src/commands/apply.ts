@@ -5,6 +5,7 @@ import { inspect, OverridesStore, plan, selectAll, StateStore } from '@nortuscc/
 import { CONFLICT_NOTE, fileOutcomes, UNPARSEABLE_NOTE } from '../config-rows.ts';
 import { parseConfigMode, persisted, resolveConfigMode, SKIPPED_LABEL, SKIPPED_NOTE, SKIPPED_STATE } from '../config-mode.ts';
 import { parseInstallFlags, runInstall } from '../install.ts';
+import { keptLocalRow } from '../keep-local.ts';
 import { domainsFor, openDesired, refuseInvalidOverrides, runCommand, runPlan, type CliServices, type Opened } from '../machine.ts';
 import { formatRow, section } from '../report.ts';
 import { parseTarget, selectedTargets } from '../targets.ts';
@@ -60,6 +61,10 @@ export function applyConfig(opened: Opened, input: { targets: Target[]; takeRepo
         // In sync, changed only here, or blocked in the repo: nothing written. A blocked file says why.
         lines.push(formatRow(file.dest, 'skipped', outcome.blocked ?? ''));
       }
+    }
+    for (const file of opened.desired.files.filter((f) => input.targets.includes(f.target))) {
+      const kept = yield* keptLocalRow(opened, file);
+      if (kept) lines.push(formatRow(kept.dest, kept.state, kept.note));
     }
     process.stdout.write('\n' + section('apply', lines));
 
