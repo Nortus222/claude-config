@@ -15,6 +15,13 @@ function sourceFiles(dir: string): string[] {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
+// Static, export-from, side-effect and dynamic imports alike; `from` may end a line.
+const NORTUSCC_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](@nortuscc\/[a-z-]+)/g;
+
+function importsIn(dir: string): string[] {
+  return sourceFiles(dir).flatMap((file) => [...readFileSync(file, 'utf8').matchAll(NORTUSCC_IMPORT)].map((m) => m[1]!));
+}
+
 function workspaceDirs(): Map<string, string> {
   const dirs = new Map<string, string>();
   for (const name of readdirSync(join(ROOT, 'packages'))) {
@@ -24,17 +31,19 @@ function workspaceDirs(): Map<string, string> {
   return dirs;
 }
 
+// What bin/ and src/ load, and what each of those workspaces loads from its src/ or declares.
 function runtimeWorkspaces(dirs: Map<string, string>): Set<string> {
   const needed = new Set<string>();
   const visit = (name: string) => {
-    if (needed.has(name) || !dirs.has(name)) return;
+    if (needed.has(name)) return;
     needed.add(name);
-    const pkg = JSON.parse(readFileSync(join(ROOT, dirs.get(name)!, 'package.json'), 'utf8'));
-    for (const dep of Object.keys(pkg.dependencies ?? {})) visit(dep);
+    const dir = dirs.get(name);
+    if (!dir) return;
+    const pkg = JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8'));
+    for (const dep of Object.keys(pkg.dependencies ?? {})) if (dep.startsWith('@nortuscc/')) visit(dep);
+    for (const imported of importsIn(join(ROOT, dir, 'src'))) visit(imported);
   };
-  for (const file of [...sourceFiles(join(ROOT, 'bin')), ...sourceFiles(join(ROOT, 'src'))]) {
-    for (const [, name] of readFileSync(file, 'utf8').matchAll(/from '(@nortuscc\/[a-z-]+)/g)) visit(name!);
-  }
+  for (const imported of [...importsIn(join(ROOT, 'bin')), ...importsIn(join(ROOT, 'src'))]) visit(imported);
   return needed;
 }
 
@@ -44,5 +53,5 @@ test('the runtime install covers every workspace bin/ and src/ load, transitivel
   const dirs = workspaceDirs();
   const needed = runtimeWorkspaces(dirs);
   assert.ok(needed.has('@nortuscc/agent'), 'the scan found the agent import in src/');
-  assert.deepEqual([...needed].filter((name) => !covered(dirs.get(name)!)), []);
+  assert.deepEqual([...needed].filter((name) => !dirs.has(name) || !covered(dirs.get(name)!)), []);
 });

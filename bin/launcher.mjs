@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { constants, homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 
@@ -42,8 +42,18 @@ export function isCheckout(root) {
   return !root.split(sep).includes('node_modules') && existsSync(join(root, '.git'));
 }
 
+// A launcher older than RUNTIME_INSTALL's packages/ selection leaves effect installed without some
+// workspaces, so each one is checked. A folder without package.json is what git leaves of a
+// removed workspace.
 export function missingRuntime(root) {
-  return !existsSync(join(root, 'node_modules', 'effect', 'package.json'));
+  if (!existsSync(join(root, 'node_modules', 'effect', 'package.json'))) return true;
+  const packages = join(root, 'packages');
+  return existsSync(packages) && readdirSync(packages).some((dir) => {
+    const manifest = join(packages, dir, 'package.json');
+    if (!existsSync(manifest)) return false;
+    const { name } = JSON.parse(readFileSync(manifest, 'utf8'));
+    return !existsSync(join(root, 'node_modules', name, 'package.json'));
+  });
 }
 
 function isNortusccCheckout(dir) {
