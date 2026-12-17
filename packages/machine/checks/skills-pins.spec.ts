@@ -339,4 +339,3 @@ test('removing a pin reinstalls the skill without a ref', async () => {
   assert.equal(readLock(m.paths).a!.ref, undefined);
   assert.equal(readFileSync(join(m.paths.agentsSkills, 'a', 'SKILL.md'), 'utf8'), '# a latest\n');
 });
-

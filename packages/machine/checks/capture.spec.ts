@@ -1,9 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { bindAuthorCheckout, prepareCapture, executeCapture, selectAll } from '../src/index.ts';
-import { Effect } from 'effect';
+import { bindAuthorCheckout, captureDomains, execute, prepareCapture, selectAll, type PreparedCapture, type MutationObserver } from '../src/index.ts';
+import { Effect, Stream } from 'effect';
 import { authorMachine } from './author-machine.ts';
+const executeCapture = (prepared: PreparedCapture, signal: AbortSignal, observer: MutationObserver) => Effect.gen(function* () {
+  const domains = yield* captureDomains(prepared, signal, observer);
+  const events = yield* Stream.runCollect(execute(prepared.plan, prepared.report, domains, { signal, lockHeld: true }));
+  if ([...events].some(event => event.type === 'finished' && event.outcome !== 'ok')) return yield* Effect.fail(new Error('capture failed'));
+});
 const observer = { pending: () => Effect.void, committed: () => Effect.void };
 test('explicit config-only and empty capture preserve manifest and snapshot; multi-document capture succeeds', async () => {
  const m = authorMachine(); await m.sync();

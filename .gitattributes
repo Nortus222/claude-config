@@ -1,2 +1,1 @@
-apps/desktop/src-tauri/checks/test-update.txt -text
 bin/*.mjs text eol=lf

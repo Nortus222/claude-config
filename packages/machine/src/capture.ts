@@ -161,14 +161,3 @@ export const captureDomains = (prepared: PreparedCapture, signal: AbortSignal, o
   });
   return [{ ...configDomain, run }, { name: 'skills', inspect: () => Effect.succeed({ items: [], probeErrors: [] }), steps: () => ({ steps: [], skipped: [] }), run }];
 });
-
-export const executeCapture = (prepared: PreparedCapture, signal: AbortSignal, observer: MutationObserver): Effect.Effect<{ committedPaths: readonly string[]; remainingPaths: readonly string[] }, unknown, AuthorServices | Backups> => Effect.gen(function* () {
-  const committed = new Set<string>();
-  const domains = yield* captureDomains(prepared, signal, { pending: observer.pending, committed: key => Effect.gen(function* () {
-    const path = key === CAPTURE_MANIFEST_STEP.key ? MANIFEST_FILE : prepared.report.desired.files.find(file => file.id === configFileId(key))?.src;
-    if (path && prepared.documents.some(document => document.path === path)) committed.add(path); yield* observer.committed(key);
-  }) });
-  const events = yield* Stream.runCollect(execute(prepared.plan, prepared.report, domains, { signal, lockHeld: true }));
-  if ([...events].some(event => event.type === 'finished' && event.outcome !== 'ok')) return yield* Effect.fail(failure());
-  return { committedPaths: [...committed], remainingPaths: prepared.documents.map(doc => doc.path).filter(path => !committed.has(path)) };
-});

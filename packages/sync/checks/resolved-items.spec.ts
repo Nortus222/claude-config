@@ -51,15 +51,6 @@ test("a hold keeps the held commit's value under the followed profile", async ()
   assert.equal(snapshot.desired.integrations.find(i => i.id === 'hk')!.enabled, true);
 });
 
-test('droppedOnSwitch lists holds and overrides for items missing from the new profile', () => {
-  const to = resolveNamedProfile({ documents: profiles, name: 'child' });
-  assert.deepEqual(sync.droppedOnSwitch({ to, holds: { [FILE]: 'a', 'integration:gone': 'b' }, overrides: {
-    manageConfig: false, configTargets: ['codex'], skillAdditions: [{ source: 'a/b', name: 'mine', targets: ['codex'] }],
-    settings: { 'claude:settings.json': { theme: 'dark', gone: true } }, skills: { tdd: false, gone: true }, integrations: { hk: false, gone: true },
-    keepLocal: { 'claude:CLAUDE.md': 'h', 'claude:gone.md': 'h' },
-  } }), { holds: ['integration:gone'], overrides: ['integrations.gone', 'keepLocal.claude:gone.md', 'settings.claude:settings.json.gone', 'skills.gone'] });
-});
-
 test('resolved values include enablement and referenced hook bytes but ignore provenance', () => {
   const changed = { ...profiles, 'profiles/base.json': json({ integrations: { remove: ['hk'] }, skills: { remove: [{ source: 'mattpocock/skills', names: ['tdd'] }] }, files: { 'claude:CLAUDE.md': null } }) };
   assert.deepEqual(sync.diffItems(values(profiles), values(changed)).map(c => c.itemId), [FILE, 'integration:hk', SKILL]);
@@ -104,11 +95,5 @@ test('a hold at a commit without the followed profile is ignored and listed as s
   for (const next of [head, repo.commit({ 'claude/CLAUDE.md': '# later\n' })]) {
     const result = await runSync(sync.incoming({ repo: repo.dir, profile: 'child', applied: head, head: next, holds, overrides: {} }));
     assert.deepEqual(result.staleHolds, [FILE]);
-    assert.deepEqual(sync.droppedOnSwitch({ to: snapshot.desired, holds, overrides: {}, staleHolds: result.staleHolds }), { holds: [FILE], overrides: [] });
   }
-});
-
-test('profile exclusions retain existing holds and item overrides during a switch', () => {
-  const to = resolveNamedProfile({ name: 'child', documents: { ...profiles, 'profiles/child.json': json({ files: { 'claude:CLAUDE.md': null }, skills: { remove: [{ source: 'mattpocock/skills', names: ['tdd'] }] }, integrations: { remove: ['hk'] } }) } });
-  assert.deepEqual(sync.droppedOnSwitch({ to, holds: { [FILE]: 'a', [SKILL]: 'a', 'integration:hk': 'a' }, overrides: { skills: { tdd: true }, integrations: { hk: true } } }), { holds: [], overrides: [] });
 });

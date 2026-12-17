@@ -149,6 +149,6 @@ export const readMerge = (file: ResolvedFile, desired: DesiredConfig, baselines:
     return reading;
   });
 
-// Exact config-domain evidence; public wire observations deliberately omit these facts.
+// Config-domain evidence that the copy being applied is the one the plan was made from.
 export const sameCopyEvidence = (expected: ReadonlyArray<string> | undefined, current: CopyReading): boolean =>
   expected?.find(f => f.startsWith('copy-evidence:')) === current.facts.find(f => f.startsWith('copy-evidence:'));
