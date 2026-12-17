@@ -32,13 +32,22 @@ test('an owned block keeps the portable baseline through apply and capture', asy
   assert.equal(m.read(join(m.paths.repo, 'claude/CLAUDE.md')), '# edited\r\ntrailing prose\r\n');
 });
 
-for (const force of [false, true]) test(`apply preserves active guidance with force=${force}`, async () => {
+for (const force of [false, true]) test(`apply retires active guidance with force=${force}`, async () => {
   const m = configMachine(); await m.sync(); await routing(m, true);
   m.write(join(m.paths.repo, 'claude/CLAUDE.md'), '# next\n');
   if (force) m.write(local(m), `# local\n${MCP_ROUTING_BYTES}`);
   await m.sync('apply', { force });
-  assert.equal(m.read(local(m)), `# next\n${MCP_ROUTING_BYTES}`);
+  assert.equal(m.read(local(m)), '# next\n');
   assert.equal(m.state().files[id]!.hash, hashText('# next\n'));
+  assert.equal(ownership(m).files[id].state, 'released');
+});
+
+test('apply retires an active block even when the instructions are otherwise in sync', async () => {
+  const m = configMachine(); await m.sync(); await routing(m, true);
+  await m.sync('apply');
+  assert.equal(m.read(local(m)), '# repo claude\n');
+  assert.equal(ownership(m).files[id].state, 'released');
+  assert.equal((await m.sync('apply')).plan.steps.length, 0, 'a retired block causes no repeated writes');
 });
 
 for (const damage of ['edited', 'duplicate', 'foreign', 'invalid'] as const) {

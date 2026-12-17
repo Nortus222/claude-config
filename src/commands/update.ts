@@ -283,7 +283,7 @@ export async function runUpdate(allArgs: string[], deps: UpdateDeps): Promise<nu
     const p = plan('update', report, selection, [skillsDomain]);
     const additionNames = new Set(desired.skills.filter(skill => skill.targets !== undefined).map(skill => skill.name));
     const blockedAdditions = p.skipped.filter(item => keys.includes(item.key) && additionNames.has(item.key.slice('skill:'.length)));
-    for (const skipped of blockedAdditions) write(`\n${skipped.key}: ${skipped.reason}. Use resolveSkillCandidate, previewChange(addSkill), then applyChange.\n`);
+    for (const skipped of blockedAdditions) write(`\n${skipped.key}: ${skipped.reason}\n`);
     if (p.steps.length === 0) {
       write('nothing selected\n');
       return exitCode({ items, failed: addFailed || blockedAdditions.length > 0 });

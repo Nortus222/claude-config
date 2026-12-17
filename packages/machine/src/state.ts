@@ -10,8 +10,8 @@ export type Baseline = { readonly hash: string; readonly appliedAt: string };
 // The setup commit this machine last applied in full, recorded by `nortuscc sync` (#43).
 export type Applied = { readonly commit: string; readonly at: string };
 // An MCP routing block a retired app wrote into the managed instructions, with its receipt in
-// state.json. Runs recognise only an owned block's exact bytes: apply keeps it, capture and
-// uninstall strip it, and anything else is a conflict.
+// state.json. The tools it names are gone. Runs recognise only an owned block's exact bytes: apply,
+// capture and uninstall strip it, and anything else is a conflict.
 export const MCP_ROUTING_BLOCK_ID = 'nortuscc-mcp-routing-v1' as const;
 const MCP_ROUTING_BEGIN = '<!-- nortuscc:mcp-routing:v1:begin -->';
 const MCP_ROUTING_END = '<!-- nortuscc:mcp-routing:v1:end -->';

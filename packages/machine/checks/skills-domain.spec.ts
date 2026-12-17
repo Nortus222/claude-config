@@ -548,7 +548,7 @@ test('generic repair and update expose an addition prerequisite rather than invo
     const report: MachineReport = { desired, probeErrors: [], items: desired.skills.map(s => ({ key: `skill:${s.name}`, domain: 'skills', label: s.name, group: s.source, state, disposition: 'apply' })) };
     const planned = plan(kind, report, selectAll, [skillsDomain]);
     assert.ok(planned.steps.every(s => !s.touches.some(t => t === 'skills/personal' || t === 'skills/overlay')));
-    assert.equal(planned.skipped.filter(s => /native verification/.test(s.reason)).length, 2);
+    assert.equal(planned.skipped.filter(s => /retired nortuscc agent/.test(s.reason)).length, 2);
   }
 });
 

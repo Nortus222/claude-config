@@ -6,6 +6,7 @@ import { Fs } from '../fs.ts';
 import type { MachineReport, Observed, Step, StepResult } from '../model.ts';
 import { MachinePaths } from '../paths.ts';
 import { StateStore, withBaseline, withoutBaseline, type MachineState } from '../state.ts';
+import { releasedRouting } from './mcp-routing.ts';
 import { hashValue } from './file-state.ts';
 import { configFileId, contentHash, filePaths, parseDocument, readCopy, readMerge, sameCopyEvidence, settingsKeyOf } from './observe.ts';
 import { outcomeNote } from './outcome.ts';
@@ -53,13 +54,11 @@ const syncCopy = (step: Step, file: ResolvedFile, expected: Observed) =>
     if (now.repoText === undefined) return { ok: false, note: 'missing from the repo' };
     const projects = file.preserveProjects && now.localBody !== undefined ? splitProjectTrust(now.localBody).projects : '';
     const body = file.preserveProjects ? splitProjectTrust(now.repoText).managed + (projects ? `\n${projects}` : '') : now.repoText;
-    // Missing active blocks are repaired only by explicit connection intent, never inferred from a baseline.
-    const text = body + (now.routing?.status === 'owned' && now.routing.receipt?.state === 'active' ? now.routing.receipt.bytes : '');
     if (now.routing?.receipt) yield* backups.preserve(join(paths.stateRoot, 'state.json'), 'state.json', undefined, { private: true });
     if (!(yield* fresh)) return MOVED;
     const backedUp = yield* backups.moveAside(dest, file.dest, file.target);
-    yield* fs.writeTextAtomic(dest, text);
-    yield* store.update((s) => withBaseline(s, file.id, contentHash(file, body)!));
+    yield* fs.writeTextAtomic(dest, body);
+    yield* store.update((s) => releasedRouting(withBaseline(s, file.id, contentHash(file, body)!), file.id));
     return { ok: true, note: outcomeNote('copied', backedUp) };
   });
 

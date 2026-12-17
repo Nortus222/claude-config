@@ -193,7 +193,7 @@ const skillSteps = (items: ReadonlyArray<Observed>, selection: Selection, kind: 
   const result = kind === 'apply' ? applySteps(legacy, selection, pinsBySource(desired))
     : kind === 'update' ? updateSteps(legacy, selection, pinsBySource(desired)) : { steps: [], skipped: [] };
   return { ...result, skipped: [...result.skipped, ...items.filter(i => !active.includes(i)).map(i => ({ key: i.key, reason: 'disabled on this machine' })), ...blocked.map(i => ({ key: i.key,
-    reason: 'Resolve and preview this skill addition to repair or update it with native verification' }))] };
+    reason: 'added on this machine by the retired nortuscc agent, so nortuscc does not install or update it' }))] };
 };
 
 // Copies each named store folder, under the name its lock records, to the run's backups before the installer touches it.

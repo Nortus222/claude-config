@@ -80,7 +80,7 @@ export function refuseInvalidOverrides(overrides: Input<MachineOverrides>): bool
 
 const requireRootSetup = (paths: MachinePathsValue, layer: Layer.Layer<CliServices>) => Effect.gen(function* () {
   if (yield* Fs.use(fs => fs.exists(join(paths.repo, 'profiles'))).pipe(Effect.provide(layer)))
-    return yield* Effect.fail(new Error('This setup uses profiles; use the desktop app.'));
+    return yield* Effect.fail(new Error('This setup uses profiles, which nortuscc does not support.'));
 });
 
 // Builds this machine's paths (unless given) and services, reads its overrides and loads the desired
