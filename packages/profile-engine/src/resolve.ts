@@ -117,7 +117,7 @@ function resolveFile(
   const keptLocal = own(chosen.keepLocal, file.id) !== undefined;
   const decided = keptLocal || chosen.manageConfig !== undefined || chosen.configTargets !== undefined;
   const managed = !keptLocal && layer?.managed !== false && chosen.manageConfig !== false && (chosen.configTargets?.includes(file.target) ?? true);
-  const resolved: ResolvedFile = { ...file, managed, from: decided ? machine : layer?.from ?? { layer: 'base', source: FILES_SOURCE } };
+  const resolved: ResolvedFile = { ...file, managed, ...(keptLocal ? { keptLocal: true } : {}), from: decided ? machine : layer?.from ?? { layer: 'base', source: FILES_SOURCE } };
   if (file.mode !== 'merge-keys') return resolved;
 
   const owned = base.settings[file.id];
