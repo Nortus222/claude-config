@@ -46,7 +46,7 @@ export const prepareUpdateManifest = (input: {
   return { author: input.author, documents: authorDigest(text) === baseline.sha256 ? [] : [{ path: MANIFEST_FILE, beforeSha256: baseline.sha256, text, afterSha256: authorDigest(text)! }] };
 });
 
-// Both transports replace the bound author only when actual machine outcomes equal the accepted proposal.
+// Replaces the bound author only when actual machine outcomes equal the accepted proposal.
 export const executeUpdateManifest = (input: {
   edit: PreparedAuthorEdit; desired: DesiredConfig; selected: Plan; heldManifestGroups?: readonly SkillGroup[]; heldItemIds?: readonly string[];
 }, signal: AbortSignal, observer: MutationObserver, revalidateInputs: Effect.Effect<void, unknown, AuthorServices> = Effect.void):

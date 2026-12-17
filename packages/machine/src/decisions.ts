@@ -4,8 +4,9 @@ import { DecisionsInvalid, type FsFailed } from './errors.ts';
 import { Fs } from './fs.ts';
 import { MachinePaths } from './paths.ts';
 
-// A person's current accept or skip for one item of one setup. Exactly one of `revision` (a hosted
-// record's number, P3) and `commit` (a SHA, P2) is set. `setupId` is the hosted id, or 'local'.
+// A person's current accept or skip for one item of one setup. Exactly one of `revision` and `commit`
+// is set: `nortuscc sync` records the commit (a SHA) with `setupId` 'local'; a numbered revision under
+// another setup id is an older record that still reads as valid.
 export type Decision = {
   readonly setupId: string;
   readonly itemId: string;
@@ -56,8 +57,6 @@ export class DecisionsStore extends Context.Service<
     readonly read: Effect.Effect<ReadonlyArray<Decision>, FsFailed | DecisionsInvalid>;
     // Stores `decision` unless the file holds a newer one for the same setup and item; answers whether it did.
     readonly record: (decision: Decision) => Effect.Effect<boolean, FsFailed | DecisionsInvalid>;
-    // Replaces the given hosted setups in arrival order, independently of local wall clocks.
-    readonly replaceHosted: (setupIds: ReadonlyArray<string>, decisions: ReadonlyArray<Decision>) => Effect.Effect<void, FsFailed | DecisionsInvalid>;
   }
 >()('machine/DecisionsStore') {}
 
@@ -82,21 +81,6 @@ export const decisionsStore = Layer.effect(
           const next = existing ? current.map((d) => (same(d) ? decision : d)) : [...current, decision];
           yield* fs.writeTextAtomic(path, JSON.stringify({ version: 1, decisions: next }, null, 2) + '\n');
           return true;
-        }).pipe(lock.withPermit),
-      replaceHosted: (setupIds: ReadonlyArray<string>, decisions: ReadonlyArray<Decision>) =>
-        Effect.gen(function* () {
-          const ids = new Set(setupIds);
-          if (ids.has('local') || decisions.some((d) => !isDecision(d) || !ids.has(d.setupId) || d.revision === null)) {
-            return yield* Effect.fail(new DecisionsInvalid({ path, reason: 'hosted decisions are malformed' }));
-          }
-          const current = yield* read;
-          const next = current.filter((d) => !ids.has(d.setupId));
-          for (const decision of decisions) {
-            const index = next.findIndex((d) => d.setupId === decision.setupId && d.itemId === decision.itemId);
-            if (index === -1) next.push(decision);
-            else next[index] = decision;
-          }
-          yield* fs.writeTextAtomic(path, JSON.stringify({ version: 1, decisions: next }, null, 2) + '\n');
         }).pipe(lock.withPermit),
     };
   }),

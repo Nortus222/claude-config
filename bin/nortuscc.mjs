@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { constants, homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { USAGE, VERBS } from './commands.mjs';
+import { RETIRED, retiredMessage, USAGE, VERBS } from './commands.mjs';
 import { installRuntime, isCheckout, missingRuntime, recordedCheckout, RUNTIME_INSTALL, setupFromCopy } from './launcher.mjs';
 
 const [major] = process.versions.node.split('.').map(Number);
@@ -17,7 +17,7 @@ if (!verb || verb === '--help' || verb === '-h') {
   console.log(USAGE);
   process.exit(0);
 }
-if (!VERBS.includes(verb)) {
+if (!VERBS.includes(verb) && !RETIRED.includes(verb)) {
   console.error(`nortuscc: unknown command '${verb}'\n`);
   console.error(USAGE);
   process.exit(2);
@@ -40,7 +40,11 @@ if (isCheckout(root)) {
 }
 
 // An npx copy never runs a command itself: setup clones a checkout and hands off to it; every
-// other verb runs from the recorded checkout.
+// other verb runs from the recorded checkout, which may predate the removed commands.
+if (RETIRED.includes(verb)) {
+  console.error(retiredMessage(verb));
+  process.exit(2);
+}
 if (verb === 'setup') process.exit(setupFromCopy(rest));
 const checkout = recordedCheckout(process.env, homedir(), process.platform);
 if (!checkout) {

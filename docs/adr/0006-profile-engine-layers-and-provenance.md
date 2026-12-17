@@ -8,8 +8,8 @@ name, required exposure targets and an optional full commit SHA. These declarati
 skill list. Their declaration provenance is separate from boolean-choice provenance, so enabling an
 inherited skill cannot make it appear machine-authored. Targets require native exposure and do not
 promise exclusive filesystem visibility in the shared skill store. Every resolved value records the
-layer and file that decided it, and excluded items stay in the result switched off, so a UI can
-explain any value.
+layer and file that decided it, and excluded items stay in the result switched off, so any value can be
+explained.
 
 ## Considered options
 
@@ -28,4 +28,3 @@ explain any value.
 
 - Run-time flags (`--target`, `--no-*`, picker choices) are not configuration and are not
   resolved here.
-- A followed-setups layer is planned between the defaults and your own setup (#53).

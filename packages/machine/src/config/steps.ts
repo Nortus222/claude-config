@@ -73,7 +73,7 @@ const uninstallSteps = (items: ReadonlyArray<Observed>, force: boolean, files: R
   for (const id of new Set(items.map((i) => configFileId(i.key)))) {
     const file = files.find((f) => f.id === id);
     const mine = items.filter((i) => configFileId(i.key) === id);
-    if (!file) continue;
+    if (!file || file.keptLocal) continue;
     const conflict = mine.find(i => i.state === 'routing-conflict');
     if (conflict) { skipped.push(blocked(conflict)); continue; }
     if (!mine.some((i) => has(i, 'recorded') || has(i, 'routing-recorded'))) continue;

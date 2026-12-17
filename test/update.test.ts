@@ -771,7 +771,7 @@ for (const held of [false, true]) for (const overlay of [false, true]) {
     const result = await go(['--yes', '--prune'], m.deps());
     assert.deepEqual(m.npx(), [], result.out + result.err);
     assert.deepEqual(m.readLock(), before);
-    assert.match(result.out, /resolve.*preview.*apply/i);
+    assert.match(result.out, /skill:stale: added on this machine by the retired nortuscc agent/);
   });
   test(`routine manifest excludes personal additions and retains base overlays with held=${held}, overlay=${overlay}`, async () => {
     const m = machine({ held, upstream: ['stale', 'fresh', 'new'], installed: { stale: CURRENT, fresh: CURRENT },

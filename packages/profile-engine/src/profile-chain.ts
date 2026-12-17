@@ -127,11 +127,3 @@ export function resolveNamedProfile(input: {
   ]).map(selection => selection.source);
   return resolveProfile({ base, layers, declaredSources, pins, overrides });
 }
-
-// Lists users of a shared path despite resolution issues, excluding disabled files.
-export function profilesUsingPath(documents: Readonly<Record<string, string>>, path: string): readonly string[] {
-  return (profileNames(documents) ?? ['default']).filter(name => {
-    const config = resolveNamedProfile({ documents, name });
-    return config.files.some(file => file.managed && file.src === path);
-  });
-}

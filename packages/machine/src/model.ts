@@ -2,7 +2,7 @@ import type { Effect } from 'effect';
 import { TARGETS, type DesiredConfig, type Origin, type Target } from '@nortuscc/profile-engine';
 
 export type DomainName = 'config' | 'integrations' | 'skills';
-// The one cross-domain verdict: status, pickers and the app read it, and exit codes derive from it.
+// The one cross-domain verdict: status and pickers read it, and exit codes derive from it.
 export type Disposition = 'in-sync' | 'apply' | 'capture' | 'blocked' | 'excluded' | 'undeclared';
 
 export type Observed = {
@@ -57,8 +57,6 @@ export type Step = {
 };
 
 export type Skipped = { readonly key: string; readonly reason: string };
-// `steps` and `skipped` must be deterministic for the same report and selection (no timestamps or
-// random ids in a summary or reason): `samePlan` compares a preview against a fresh plan to detect staleness.
 export type Plan = { readonly kind: PlanKind; readonly steps: ReadonlyArray<Step>; readonly skipped: ReadonlyArray<Skipped> };
 export type StepResult = { readonly ok: boolean; readonly note?: string };
 

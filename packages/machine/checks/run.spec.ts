@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { Effect, Exit, Layer, Stream } from 'effect';
 import type { DesiredConfig } from '@nortuscc/profile-engine';
 import {
-  Backups, backupsForRun, execute, Fs, FsFailed, inspect, machinePaths, nodeFs, nodeProcesses, plan, Processes, samePlan, selectAll,
-  type Domain, type MachinePaths, type MachineReport, type Observed, type Plan, type Progress, type Step,
+  Backups, backupsForRun, execute, Fs, FsFailed, inspect, machinePaths, nodeFs, nodeProcesses, plan, Processes, selectAll,
+  type Domain, type MachinePaths, type MachineReport, type Observed, type Progress, type Step,
 } from '../src/index.ts';
 
 const desired: DesiredConfig = { files: [], skills: [], integrations: [], allow: {}, issues: [] };
@@ -189,23 +189,6 @@ test('domains requiring different services mix in inspect, plan and execute', as
     return [...yield* Stream.runCollect(execute(chosen, report, domains))];
   }).pipe(Effect.provide(layer)));
   assert.deepEqual(events.at(-1), { type: 'done', ok: 2, failed: 0, backups: undefined });
-});
-
-test('samePlan compares kind, steps and skipped in order', () => {
-  const a: Plan = { kind: 'apply', steps: [step('a'), step('b')], skipped: [{ key: 'c', reason: 'conflict' }] };
-  assert.equal(samePlan(a, { kind: 'apply', steps: [step('a'), step('b')], skipped: [{ key: 'c', reason: 'conflict' }] }), true);
-  assert.equal(samePlan(a, { ...a, kind: 'capture' }), false);
-  assert.equal(samePlan(a, { ...a, steps: [step('b'), step('a')] }), false);
-  assert.equal(samePlan(a, { ...a, steps: [step('a'), { ...step('b'), touches: ['/x'] }] }), false);
-  assert.equal(samePlan(a, { ...a, skipped: [{ key: 'c', reason: 'other' }] }), false);
-  assert.equal(samePlan(a, { ...a, skipped: [] }), false);
-});
-
-test('samePlan compares step targets', () => {
-  const a: Plan = { kind: 'update', steps: [{ ...step('a'), targets: ['claude'] }], skipped: [] };
-  assert.equal(samePlan(a, { ...a, steps: [{ ...step('a'), targets: ['claude'] }] }), true);
-  assert.equal(samePlan(a, { ...a, steps: [{ ...step('a'), targets: ['claude', 'codex'] }] }), false);
-  assert.equal(samePlan(a, { ...a, steps: [step('a')] }), false);
 });
 
 test('plan hands each domain the desired config the report came from', () => {

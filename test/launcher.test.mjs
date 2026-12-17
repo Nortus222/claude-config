@@ -33,13 +33,13 @@ test('missingRuntime is true until effect and every packages/ workspace are inst
     mkdirSync(join(dir, 'node_modules', name), { recursive: true });
     writeFileSync(join(dir, 'node_modules', name, 'package.json'), '{}');
   };
-  mkdirSync(join(dir, 'packages', 'agent'), { recursive: true });
-  writeFileSync(join(dir, 'packages', 'agent', 'package.json'), JSON.stringify({ name: '@nortuscc/agent' }));
+  mkdirSync(join(dir, 'packages', 'sync'), { recursive: true });
+  writeFileSync(join(dir, 'packages', 'sync', 'package.json'), JSON.stringify({ name: '@nortuscc/sync' }));
   mkdirSync(join(dir, 'packages', 'removed', 'node_modules'), { recursive: true });
   assert.equal(missingRuntime(dir), true);
   install('effect');
   assert.equal(missingRuntime(dir), true, 'an older partial install left a workspace out');
-  install('@nortuscc/agent');
+  install('@nortuscc/sync');
   assert.equal(missingRuntime(dir), false);
 });
 

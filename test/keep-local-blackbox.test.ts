@@ -147,3 +147,15 @@ test('keep-local refuses an unknown file, a file not kept, and no file, changing
   assert.match((await runCli(m, ['keep-local', 'claude:NOPE.md'])).stderr, /claude:CLAUDE\.md/);
   assert.equal(existsSync(join(m.state, 'overrides.json')) && 'keepLocal' in readJson(join(m.state, 'overrides.json')), false);
 });
+
+test('uninstall leaves a kept-local file as this machine has it, even forced', async () => {
+  const m = machine();
+  assert.equal((await runCli(m, ['apply'])).code, 0);
+  diverge(m);
+  assert.equal((await runCli(m, ['keep-local', 'claude:CLAUDE.md'])).code, 0);
+
+  const result = await runCli(m, ['uninstall', '--yes', '--force']);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  assert.equal(read(join(m.claude, 'CLAUDE.md')), LOCAL_RULES);
+  assert.doesNotMatch(result.stdout, /CLAUDE\.md/);
+});

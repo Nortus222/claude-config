@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const bin = fileURLToPath(new URL('../bin/nortuscc.mjs', import.meta.url));
 const stateDir = mkdtempSync(join(tmpdir(), 'nortuscc-main-'));
-const run = (...args: string[]) =>
-  spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8', env: { ...process.env, NORTUSCC_STATE_DIR: stateDir } });
+// Its own home too, so nothing here can reach the developer's machine.
+const isolated = { ...process.env, HOME: stateDir, USERPROFILE: stateDir, NORTUSCC_STATE_DIR: stateDir };
+const run = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8', env: isolated });
 
 test('--help prints usage without loading any command', () => {
   const result = run('--help');
@@ -55,7 +56,7 @@ test('apply runs its TypeScript module', () => {
   const state = mkdtempSync(join(tmpdir(), 'nortuscc-main-'));
   const result = spawnSync(process.execPath, [bin, 'apply', '--take-local'], {
     encoding: 'utf8',
-    env: { ...process.env, NORTUSCC_STATE_DIR: state, NORTUSCC_CLAUDE_DIR: join(state, 'claude') },
+    env: { ...process.env, HOME: state, USERPROFILE: state, NORTUSCC_STATE_DIR: state, NORTUSCC_CLAUDE_DIR: join(state, 'claude') },
   });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /--take-local has no effect on apply/);

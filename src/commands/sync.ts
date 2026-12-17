@@ -14,7 +14,6 @@ import {
   type Conflict, type Holds, type ItemChange, type SetupSource, type SyncDecisionChange,
 } from '@nortuscc/sync';
 import { installRuntime, RUNTIME_INSTALL } from '../../bin/launcher.mjs';
-import { restartAfterPull } from '../agent-service.ts';
 import { runGit } from '../git.ts';
 import { CHECKOUT, cliLayer, openDesired, withCheckoutFence, refuseInvalidOverrides, reportOverrideIssues, runCommand } from '../machine.ts';
 import { parseConfigMode } from '../config-mode.ts';
@@ -170,7 +169,7 @@ const record = (input: {
       import('@nortuscc/machine').Fs | import('@nortuscc/machine').Processes | DecisionsStore | HistoryStore
     >();
     const now = new Date();
-    const snapshot = (commit: string, held: Holds, choices?: Parameters<SetupSource['Service']['effective']>[1]) =>
+    const snapshot = (commit: string, held: Holds, choices?: Parameters<SetupSource['effective']>[1]) =>
       snapshotFor({
         repo: input.paths.repo,
         stateRoot: input.paths.stateRoot,
@@ -183,10 +182,9 @@ const record = (input: {
         },
         now,
       }).pipe(Effect.provideContext(context), Effect.orDie);
-    const source: SetupSource['Service'] = {
+    const source: SetupSource = {
       fetch: Effect.succeed({ head: input.head }),
       load: () => snapshot(input.head, {}),
-      current: snapshot(input.applied, input.holds),
       effective: (decisions, choices) =>
         Effect.gen(function* () {
           const accepted = new Set(
@@ -209,7 +207,6 @@ const record = (input: {
               }),
               choices,
             ),
-            conflicts: [],
           };
         }),
     };
@@ -384,10 +381,6 @@ const syncMachine = (paths: MachinePathsValue, target: TargetChoice, flags: Sync
     const code = applyChild(target, flags.rest);
     if (code !== 0) return code;
     yield* (yield* StateStore).update((state) => withApplied(state, head));
-    // The agent runs from this checkout and never downloads code; whoever installed it upgrades it
-    // (ADR 0011), so a CLI-installed agent behind the checkout is restarted on its code. Checked on
-    // every successful sync, so an agent missed when an apply failed after the pull catches up.
-    yield* restartAfterPull(paths);
     return yield* reportIntegrations(target, flags.rest);
   });
 

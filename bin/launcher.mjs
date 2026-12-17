@@ -5,8 +5,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 
 export const DEFAULT_REPO = 'https://github.com/Nortus222/claude-config.git';
 
-// Runtime dependencies only: every workspace under packages/ (the CLI reaches all of them through
-// @nortuscc/agent), never the desktop app's toolchain under apps/.
+// Runtime dependencies only: the root and every workspace under packages/.
 export const RUNTIME_INSTALL = [
   'ci', '--omit=dev', '--include-workspace-root', '--workspace=packages',
   '--no-audit', '--no-fund',

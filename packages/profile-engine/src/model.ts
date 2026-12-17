@@ -71,6 +71,8 @@ export type MachineOverrides = {
 
 export type ResolvedFile = FileEntry & {
   readonly managed: boolean;
+  // keepLocal names it: the machine's copy is its own, so not even uninstall restores it.
+  readonly keptLocal?: true;
   readonly from: Origin;
   readonly keys?: Readonly<Record<string, { readonly value: unknown; readonly from: Origin }>>;
 };

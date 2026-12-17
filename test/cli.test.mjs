@@ -1,15 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // `--help` is answered by bin/nortuscc.mjs before it imports any command, so
 // running it for real touches no config, no repo and no network — it only
 // prints the usage text and exits 0.
 const BIN = fileURLToPath(new URL('../bin/nortuscc.mjs', import.meta.url));
+// Every run gets its own home, so nothing here can reach the developer's machine.
+const HOME = mkdtempSync(join(tmpdir(), 'nortuscc-cli-'));
+const ENV = { ...process.env, HOME, USERPROFILE: HOME, NORTUSCC_STATE_DIR: join(HOME, 'state') };
 
 function usage() {
-  return execFileSync(process.execPath, [BIN, '--help'], { encoding: 'utf8' });
+  return execFileSync(process.execPath, [BIN, '--help'], { encoding: 'utf8', env: ENV });
 }
 
 test('--help prints the usage text and exits 0', () => {
@@ -18,9 +24,7 @@ test('--help prints the usage text and exits 0', () => {
   for (const verb of ['setup', 'status', 'apply', 'capture', 'pull', 'push', 'uninstall']) {
     assert.match(out, new RegExp(`\\b${verb}\\b`), `usage should list ${verb}`);
   }
-  for (const command of ['agent install', 'agent status', 'agent review', 'agent resume', 'agent policy']) {
-    assert.match(out, new RegExp(`^  ${command}\\b`, 'm'), `usage should list ${command}`);
-  }
+  assert.doesNotMatch(out, /^  (agent|machines)\b/m, 'the agent and machines commands were removed');
 });
 
 // I2: the usage text advertised `apply [--take-repo|--take-local]` and
@@ -53,7 +57,7 @@ test('usage advertises only the direction each command actually accepts', () => 
 // dispatch reached the command module.
 test('update is a known verb', () => {
   assert.throws(
-    () => execFileSync(process.execPath, [BIN, 'update', '--check', '--yes'], { encoding: 'utf8' }),
+    () => execFileSync(process.execPath, [BIN, 'update', '--check', '--yes'], { encoding: 'utf8', env: ENV }),
     (e) => {
       assert.ok(!e.stderr.includes("unknown command 'update'"), 'update must reach its command module');
       assert.match(e.stderr, /--check/);
@@ -88,7 +92,7 @@ test('usage advertises the installation flags', () => {
 // the configuration reconciliation that has to happen first.
 test('install is not a public verb', () => {
   assert.throws(
-    () => execFileSync(process.execPath, [BIN, 'install'], { encoding: 'utf8' }),
+    () => execFileSync(process.execPath, [BIN, 'install'], { encoding: 'utf8', env: ENV }),
     (e) => {
       assert.equal(e.status, 2);
       assert.match(e.stderr, /unknown command 'install'/);
@@ -109,7 +113,7 @@ test('usage advertises the target option and its three values', () => {
 // touching the developer's live ~/.claude.
 test('an unknown --target exits 2 without running the command', () => {
   assert.throws(
-    () => execFileSync(process.execPath, [BIN, 'status', '--target', 'cursor'], { encoding: 'utf8' }),
+    () => execFileSync(process.execPath, [BIN, 'status', '--target', 'cursor'], { encoding: 'utf8', env: ENV }),
     (e) => {
       assert.equal(e.status, 2);
       assert.match(e.stderr, /claude\|codex\|all/);
@@ -121,7 +125,7 @@ test('an unknown --target exits 2 without running the command', () => {
 test('a repeated --target exits 2', () => {
   assert.throws(
     () => execFileSync(process.execPath, [BIN, 'status', '--target', 'claude', '--target', 'codex'], {
-      encoding: 'utf8',
+      encoding: 'utf8', env: ENV,
     }),
     (e) => {
       assert.equal(e.status, 2);

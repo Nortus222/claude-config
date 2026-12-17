@@ -52,6 +52,6 @@ test('the runtime install covers every workspace bin/ and src/ load, transitivel
   const covered = (dir: string) => selected.some((sel) => dir === sel || dir.startsWith(`${sel}/`));
   const dirs = workspaceDirs();
   const needed = runtimeWorkspaces(dirs);
-  assert.ok(needed.has('@nortuscc/agent'), 'the scan found the agent import in src/');
+  assert.ok(needed.has('@nortuscc/sync'), 'the scan found the sync import in src/');
   assert.deepEqual([...needed].filter((name) => !dirs.has(name) || !covered(dirs.get(name)!)), []);
 });

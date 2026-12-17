@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { linkSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { uptime } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Effect, type Scope } from 'effect';
-import { LockHeld, MaintenancePending } from './errors.ts';
+import { LockHeld } from './errors.ts';
 import { MachinePaths } from './paths.ts';
 
 const alive = (pid: number) => {
@@ -54,13 +54,6 @@ const fromEarlierBoot = (text: string): boolean => {
 const liveHolderOf = (text: string): number | undefined => {
   const pid = holderOf(text);
   return pid !== undefined && alive(pid) && !fromEarlierBoot(text) ? pid : undefined;
-};
-
-// The live process holding the pid lock at `path`, or undefined when it is absent, unreadable, left
-// by a dead process or from an earlier boot by its recorded uptime.
-export const liveLockHolder = (path: string): number | undefined => {
-  const text = read(path);
-  return text === undefined ? undefined : liveHolderOf(text);
 };
 
 // Removes the lock at `path` only if it still reads `seen`, and reports whether the path is free to
@@ -131,14 +124,8 @@ export const acquirePidLock = (path: string): Effect.Effect<void, LockHeld, Scop
     );
   });
 
-// One machine-changing run at a time, across the CLI and the app.
+// One machine-changing run at a time.
 export const acquireApplyLock = Effect.gen(function* () {
   const { stateRoot } = yield* MachinePaths;
   yield* acquirePidLock(join(stateRoot, 'apply.lock'));
-  // Check inside the shared fence so maintenance cannot start between the check and a run.
-  const pending = yield* Effect.sync(() => {
-    try { lstatSync(join(stateRoot, 'agent', 'pending-update.json')); return true; }
-    catch (error) { return (error as NodeJS.ErrnoException).code !== 'ENOENT'; }
-  });
-  if (pending) return yield* Effect.fail(new MaintenancePending());
 });

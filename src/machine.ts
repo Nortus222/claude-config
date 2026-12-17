@@ -10,7 +10,7 @@ import {
   acquireApplyLock, backupsForRun, configDomain, execute, integrationsDomain, machinePaths, nodeFs, nodeFileIntegrity, nodeProcesses, overridesStore,
   OverridesStore, pathsFromEnvironment, skillsDomain, stateStore,
   Fs, Processes, MachinePaths, type Backups, type FileIntegrity, type Domain, type DomainServices, type FsFailed, type IntegrationsServices, type LaunchFailed, type LockHeld,
-  type MachinePathsValue, type MachineReport, type MaintenancePending, type Plan, type PluginState, type RepoNotFound,
+  type MachinePathsValue, type MachineReport, type Plan, type PluginState, type RepoNotFound,
   type StateStore, type Step,
 } from '@nortuscc/machine';
 import { requireCheckoutCoherence, type CheckoutCoherenceFailed, desiredFor, SyncStore, syncStore, type Holds, type Snapshot, type SyncStateInvalid } from '@nortuscc/sync';
@@ -80,7 +80,7 @@ export function refuseInvalidOverrides(overrides: Input<MachineOverrides>): bool
 
 const requireRootSetup = (paths: MachinePathsValue, layer: Layer.Layer<CliServices>) => Effect.gen(function* () {
   if (yield* Fs.use(fs => fs.exists(join(paths.repo, 'profiles'))).pipe(Effect.provide(layer)))
-    return yield* Effect.fail(new Error('This setup uses profiles; use the desktop app.'));
+    return yield* Effect.fail(new Error('This setup uses profiles, which nortuscc does not support.'));
 });
 
 // Builds this machine's paths (unless given) and services, reads its overrides and loads the desired
@@ -213,7 +213,7 @@ export function runPlan<const D extends ReadonlyArray<Domain<any>>, E = never>(
   report: MachineReport,
   domains: D,
   options: { signal?: AbortSignal; onStarted?: (step: Step) => void; preflight?: Effect.Effect<void, E> } = {},
-): Effect.Effect<Ran, LockHeld | MaintenancePending | E, DomainServices<D> | MachinePaths | Backups> {
+): Effect.Effect<Ran, LockHeld | E, DomainServices<D> | MachinePaths | Backups> {
   const ran: Ran = { results: [], cancelled: false };
   return Stream.runForEach(execute(plan, report, domains, { signal: options.signal, preflight: options.preflight }), (event) => Effect.sync(() => {
     switch (event.type) {

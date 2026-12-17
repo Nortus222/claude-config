@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Effect, Layer, Stream } from 'effect';
 import type { DesiredConfig, ResolvedSkill } from '@nortuscc/profile-engine';
 import {
-  backupsForRun, emitManifest, execute, inspectSkills, machinePaths, nodeFs, nodeFileIntegrity, plan, Processes, samePlan, selectAll, skillsDomain,
+  backupsForRun, emitManifest, execute, inspectSkills, machinePaths, nodeFs, nodeFileIntegrity, plan, Processes, selectAll, skillsDomain,
   type Command, type MachinePathsValue, type MachineReport, type Observed, type Plan, type Progress,
 } from '../src/index.ts';
 
@@ -259,7 +259,7 @@ test('uninstall and capture plan no skill steps', () => {
 
 test('the same report and selection always plan the same steps', () => {
   const r = report([item('b', 'missing', 'apply', 'z/z'), item('a', 'missing', 'apply', 'a/a')]);
-  assert.ok(samePlan(plan('apply', r, selectAll, [skillsDomain]), plan('apply', r, selectAll, [skillsDomain])));
+  assert.deepEqual(plan('apply', r, selectAll, [skillsDomain]), plan('apply', r, selectAll, [skillsDomain]));
 });
 
 // ---- run: through execute, real files, a fake installer ----
@@ -548,7 +548,7 @@ test('generic repair and update expose an addition prerequisite rather than invo
     const report: MachineReport = { desired, probeErrors: [], items: desired.skills.map(s => ({ key: `skill:${s.name}`, domain: 'skills', label: s.name, group: s.source, state, disposition: 'apply' })) };
     const planned = plan(kind, report, selectAll, [skillsDomain]);
     assert.ok(planned.steps.every(s => !s.touches.some(t => t === 'skills/personal' || t === 'skills/overlay')));
-    assert.equal(planned.skipped.filter(s => /native verification/.test(s.reason)).length, 2);
+    assert.equal(planned.skipped.filter(s => /retired nortuscc agent/.test(s.reason)).length, 2);
   }
 });
 

@@ -6,8 +6,7 @@ document that decided it. Decision: `docs/adr/0006-profile-engine-layers-and-pro
 
 The engine reads today's `skills-manifest.txt`, `integrations.json` and
 `claude/settings.keys.json` with the CLI's meaning. Golden tests in `checks/golden.spec.ts`
-compare it with the CLI's own modules. Nothing in the CLI or the desktop app uses it yet; #42
-wires it in.
+compare it with the CLI's own modules.
 
 Sources are TypeScript run directly by Node 24+ through type stripping, so there is no build
 step. Node does not strip types inside `node_modules`; consume the package through a workspace or

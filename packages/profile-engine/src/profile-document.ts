@@ -1,4 +1,4 @@
-import { PROFILE_NAME, isProfileName } from './author-values.ts';
+import { PROFILE_NAME } from './author-values.ts';
 export { isProfileName } from './author-values.ts';
 import { Schema } from 'effect';
 import type { Input } from './model.ts';

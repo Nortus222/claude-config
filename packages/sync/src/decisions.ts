@@ -16,21 +16,17 @@ import { INTEGRATIONS_SOURCE, type DesiredConfig, type MachineOverrides } from '
 import { desiredOfDocuments, worktreeDocuments } from './documents.ts';
 import { diffItems, itemValues, parseItemId } from './items.ts';
 import { withoutOverride } from './plan.ts';
-import { LOCAL_SETUP, type SetupSource, type Revision } from './source.ts';
+import { LOCAL_SETUP, type SetupSource } from './source.ts';
 import { SyncStore, type Holds } from './store.ts';
 export type SyncDecisionChange = {
   readonly kind: 'syncDecision';
   readonly setupId: string;
-  readonly revision:
-    | { readonly kind: 'local'; readonly commit: string }
-    | { readonly kind: 'hosted'; readonly number: number; readonly commitSha: string };
+  readonly revision: { readonly kind: 'local'; readonly commit: string };
   readonly itemId: string;
   readonly action: 'accept' | 'hold' | 'release' | 'takeTheirs';
 };
 export type SyncDecisionInput = {
-  source: SetupSource['Service'];
-  // The batch owner validates the complete composition after preparing every independent decision.
-  deferComposition?: boolean;
+  source: SetupSource;
   // Legacy CLI applies valid independent domains and reports the refused integrations manifest separately.
   validation?: 'cli-independent-integrations';
   change: SyncDecisionChange;
@@ -38,8 +34,6 @@ export type SyncDecisionInput = {
   holds: Holds;
   decisions: readonly Decision[];
   now: Date;
-  // A batch owner's single fresh observation of `source`; each decision otherwise observes afresh.
-  observed?: SyncObservation;
 };
 export type PreparedSyncDecision = {
   change: SyncDecisionChange;
@@ -47,117 +41,66 @@ export type PreparedSyncDecision = {
   previousOverrides: MachineOverrides;
   nextHolds: Holds;
   decision: Decision;
-  baselineDigest: string;
   readonly previousHolds: Holds;
   readonly files: Readonly<Record<string, string | null>>;
   readonly unchanged: boolean;
-  readonly sourceImpact: {
-    source: string;
-    skills: readonly string[];
-    before: string | null;
-    after: string | null;
-  } | null;
 };
 export type SyncDecisionResult = {
   overrideReset: boolean;
   holdUpdated: boolean;
-  decision: 'recorded' | 'queued' | 'unchanged';
+  decision: 'recorded' | 'unchanged';
   itemId: string;
 };
 const refused = () => new Error('Sync source, revision or item is unavailable');
-const digest = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex');
 const invalidProfile = (desired: DesiredConfig, independentIntegrations = false) =>
   desired.issues.some(issue => !(independentIntegrations && issue.layer === 'base' && issue.source === INTEGRATIONS_SOURCE));
-// Verify the source's exact offer before reading snapshots. Values remain inside the owner.
-export const observeSyncSource = (source: SetupSource['Service'], decisions: readonly Decision[], independentIntegrations = false, knownHead?: Revision) =>
+// Verify the source's exact offer before reading snapshots.
+const observeSyncSource = (source: SetupSource, decisions: readonly Decision[], independentIntegrations: boolean) =>
   Effect.gen(function* () {
-    if (source.trusted && !(yield* source.trusted)) return yield* Effect.fail(refused());
-    const head = knownHead ?? (yield* source.fetch).head;
+    const head = (yield* source.fetch).head;
     const offered = yield* source.load(head);
     const effective = yield* source.effective(decisions);
     const before = yield* worktreeDocuments(effective.applied.repo),
       after = yield* worktreeDocuments(offered.repo);
-    const profile = source.profile;
-    const beforeValues = itemValues(before, profile), afterValues = itemValues(after, profile);
-    if (invalidProfile(desiredOfDocuments(before, undefined, profile), independentIntegrations) || invalidProfile(desiredOfDocuments(after, undefined, profile), independentIntegrations))
+    const beforeValues = itemValues(before), afterValues = itemValues(after);
+    if (invalidProfile(desiredOfDocuments(before), independentIntegrations) || invalidProfile(desiredOfDocuments(after), independentIntegrations))
       return yield* Effect.fail(refused());
     const changes = diffItems(beforeValues, afterValues);
-    const offers = source.offeredItems
-      ? yield* source.offeredItems
-      : [...new Set([...beforeValues.keys(), ...afterValues.keys()])].map((itemId) => ({
-          itemId,
-          revision: head,
-        }));
-    if (knownHead === undefined && canonical((yield* source.fetch).head) !== canonical(head)) return yield* Effect.fail(refused());
-    return { head, offered, effective, before, after, beforeValues, afterValues, profile, changes, offers };
+    if ((yield* source.fetch).head !== head) return yield* Effect.fail(refused());
+    return { head, effective, beforeValues, afterValues, changes };
   });
-export type SyncObservation = Effect.Success<ReturnType<typeof observeSyncSource>>;
 export const prepareSyncDecision = (
   input: SyncDecisionInput,
 ): Effect.Effect<PreparedSyncDecision, unknown, Fs | Processes | MachinePaths> =>
   Effect.gen(function* () {
     const { change, source } = input;
-    if ((source.setupId ?? LOCAL_SETUP) !== change.setupId || !parseItemId(change.itemId))
+    if (change.setupId !== LOCAL_SETUP || !parseItemId(change.itemId)) return yield* Effect.fail(refused());
+    const independentIntegrations = input.validation === 'cli-independent-integrations' && parseItemId(change.itemId)?.kind !== 'integration';
+    const observed = yield* observeSyncSource(source, input.decisions, independentIntegrations);
+    const offered = observed.beforeValues.has(change.itemId) || observed.afterValues.has(change.itemId);
+    const held = Object.hasOwn(input.holds, change.itemId);
+    // An existing hold can be released even when both snapshots omit its item.
+    if (!offered && !(change.action === 'release' && held)) return yield* Effect.fail(refused());
+    const head = observed.head;
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(change.revision.commit) || change.revision.commit !== head)
       return yield* Effect.fail(refused());
-    const independentIntegrations = input.validation === 'cli-independent-integrations' && change.setupId === LOCAL_SETUP
-      && change.revision.kind === 'local' && parseItemId(change.itemId)?.kind !== 'integration';
-    const observed = input.observed ?? (yield* observeSyncSource(source, input.decisions, independentIntegrations));
-    const offeredItem = observed.offers.find((item) => item.itemId === change.itemId);
-    // An existing local hold can be released even when both snapshots omit its item.
-    const releaseLocalHold =
-      typeof observed.head === 'string' && change.action === 'release' && Object.hasOwn(input.holds, change.itemId);
-    const head = offeredItem?.revision ?? (releaseLocalHold ? observed.head : undefined);
-    if (head === undefined) return yield* Effect.fail(refused());
-    // The observation already loaded and verified its own head.
-    if (canonical(head) !== canonical(observed.head)) yield* source.load(head);
-    const local = typeof head === 'string';
-    if (
-      local
-        ? change.revision.kind !== 'local' ||
-          !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(change.revision.commit) ||
-          change.revision.commit !== head
-        : change.revision.kind !== 'hosted' ||
-          head.setupId !== change.setupId ||
-          change.revision.number !== head.number ||
-          change.revision.commitSha !== head.commitSha
-    )
-      return yield* Effect.fail(refused());
-    const held = local
-      ? Object.hasOwn(input.holds, change.itemId)
-      : input.decisions.some(
-          (d) =>
-            d.setupId === change.setupId &&
-            d.itemId === change.itemId &&
-            d.decision === 'skip' &&
-            d.revision === (typeof head === 'object' ? head.number : null),
-        );
     const unchanged = change.action === 'release' && !held;
-    if (
-      !unchanged &&
-      !observed.changes.some((c) => c.itemId === change.itemId) &&
-      !(change.action === 'release' && held) &&
-      !(input.deferComposition && (observed.beforeValues.has(change.itemId) || observed.afterValues.has(change.itemId)))
-    )
+    if (!unchanged && !observed.changes.some((c) => c.itemId === change.itemId) && !(change.action === 'release' && held))
       return yield* Effect.fail(refused());
-    if (unchanged && !observed.beforeValues.has(change.itemId) && !observed.afterValues.has(change.itemId))
-      return yield* Effect.fail(refused());
-    if (!local && !head.items.some((c) => c.id === change.itemId)) return yield* Effect.fail(refused());
+    if (unchanged && !offered) return yield* Effect.fail(refused());
     const nextOverrides =
       change.action === 'takeTheirs' ? withoutOverride(input.overrides, change.itemId) : input.overrides;
     if (change.action === 'takeTheirs' && nextOverrides === input.overrides) return yield* Effect.fail(refused());
     const nextHolds = { ...input.holds };
-    if (local && !unchanged) {
-      if (change.action === 'hold') {
-        const applied = observed.effective.applied.revision;
-        if (typeof applied !== 'string') return yield* Effect.fail(refused());
-        nextHolds[change.itemId] = input.holds[change.itemId] ?? applied;
-      } else delete nextHolds[change.itemId];
+    if (!unchanged) {
+      if (change.action === 'hold') nextHolds[change.itemId] = input.holds[change.itemId] ?? observed.effective.applied.revision;
+      else delete nextHolds[change.itemId];
     }
     const decision: Decision = {
       setupId: change.setupId,
       itemId: change.itemId,
-      revision: local ? null : head.number,
-      commit: local ? head : null,
+      revision: null,
+      commit: head,
       decision: change.action === 'hold' ? 'skip' : 'accept',
       decidedAt: input.now.toISOString(),
       machineId: null,
@@ -180,37 +123,19 @@ export const prepareSyncDecision = (
         ),
     );
     // Composition owns source-wide pin validity. An individual hold must not create incompatible source pins.
-    let nextDesired = observed.effective.effective.desired;
-    if (!unchanged && !input.deferComposition) {
+    if (!unchanged) {
       const overrides = {
         value: nextOverrides,
         issues: [],
         source: join((yield* MachinePaths).stateRoot, 'overrides.json'),
       };
       const effective = yield* source.effective([...proposed, decision], { overrides, holds: nextHolds });
-      nextDesired = effective.effective.desired;
-      if (invalidProfile(nextDesired, independentIntegrations)) return yield* Effect.fail(refused());
+      if (invalidProfile(effective.effective.desired, independentIntegrations)) return yield* Effect.fail(refused());
     }
-    const ref = parseItemId(change.itemId);
-    const sourceImpact =
-      ref?.kind === 'skill'
-        ? {
-            source: ref.source,
-            skills: [
-              ...new Set(
-                [...observed.effective.effective.desired.skills, ...nextDesired.skills]
-                  .filter((s) => s.source === ref.source)
-                  .map((s) => s.name),
-              ),
-            ].sort(),
-            before: observed.effective.effective.desired.skills.find((s) => s.source === ref.source)?.pin?.ref ?? null,
-            after: nextDesired.skills.find((s) => s.source === ref.source)?.pin?.ref ?? null,
-          }
-        : null;
     const fs = yield* Fs,
       paths = yield* MachinePaths;
     const files = Object.fromEntries(
-      yield* Effect.forEach(['overrides.json', 'state.json', 'sync.json', 'decisions.json', 'agent/setups.json'], (name) =>
+      yield* Effect.forEach(['overrides.json', 'state.json', 'sync.json', 'decisions.json'], (name) =>
         Effect.map(
           fs.readBytes(join(paths.stateRoot, name)),
           (bytes) => [name, bytes === undefined ? null : createHash('sha256').update(bytes).digest('hex')] as const,
@@ -219,7 +144,6 @@ export const prepareSyncDecision = (
     );
     return {
       files,
-      sourceImpact,
       change,
       nextOverrides,
       previousOverrides: input.overrides,
@@ -227,16 +151,6 @@ export const prepareSyncDecision = (
       previousHolds: input.holds,
       decision,
       unchanged,
-      baselineDigest: digest({
-        files,
-        change,
-        overrides: input.overrides,
-        holds: input.holds,
-        decisions: input.decisions,
-        head,
-        before: observed.before,
-        after: observed.after,
-      }),
     };
   });
 // The caller holds the common mutation lock. Checkpoints retain completed effects if a later write fails.
@@ -313,7 +227,7 @@ export const persistSyncDecision = (
     yield* observer.pending('sync:decision');
     yield* guard;
     yield* recordDecision([prepared.decision]);
-    result.decision = prepared.change.revision.kind === 'hosted' ? 'queued' : 'recorded';
+    result.decision = 'recorded';
     yield* observer.committed('sync:decision');
     return result;
   });

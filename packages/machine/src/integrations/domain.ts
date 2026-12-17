@@ -32,8 +32,6 @@ export type IntegrationsOptions = {
   readonly paths: Pick<MachinePathsValue, 'repo' | 'claude'>;
   // The environment MCP prerequisites are checked against; only variable names are ever reported.
   readonly env: Env;
-  // 'capture' keeps installer stdout off the caller's stdout, which is the desktop backend's protocol channel.
-  readonly installerOutput?: 'inherit' | 'capture';
   // How Codex's plugin state is read; a caller that needs it too passes a cached read to share it.
   readonly codexState?: Effect.Effect<PluginState, never, Processes>;
 };
@@ -70,11 +68,9 @@ export const integrationsDomain = (options: IntegrationsOptions): Domain<Integra
     };
   };
 
-  const output = options.installerOutput ?? 'inherit';
-
   // An installer's exit code is the step's result. A launch failure propagates; its message names the command.
   const runInstaller = (installer: Installer): Effect.Effect<StepResult, unknown, Processes> =>
-    Processes.use((p) => p.run({ cmd: installer.cmd, args: installer.args, output })).pipe(
+    Processes.use((p) => p.run({ cmd: installer.cmd, args: installer.args, output: 'inherit' })).pipe(
       Effect.map(({ code }) => ({ ok: code === 0, note: code === 0 ? '' : `exited ${code}` })),
     );
 

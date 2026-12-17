@@ -2,7 +2,7 @@ import { Cause, Effect, Exit, Queue, Stream } from 'effect';
 import type { DesiredConfig } from '@nortuscc/profile-engine';
 import { acquireApplyLock } from './apply-lock.ts';
 import { Backups } from './backups.ts';
-import type { LockHeld, MaintenancePending } from './errors.ts';
+import type { LockHeld } from './errors.ts';
 import type { MachinePaths } from './paths.ts';
 import type { Domain, MachineReport, Plan, PlanKind, Progress, Selection, Skipped, Step, StepResult } from './model.ts';
 
@@ -66,20 +66,6 @@ const settle = (exit: Exit.Exit<StepResult, unknown>): Outcome => {
   return { outcome: 'failed', note: describe(Cause.squash(exit.cause)) };
 };
 
-const sameStep = (a: Step, b: Step) =>
-  a.key === b.key && a.domain === b.domain && a.action === b.action && a.summary === b.summary
-  && a.interruptible === b.interruptible
-  && a.touches.length === b.touches.length && a.touches.every((t, i) => t === b.touches[i])
-  && (a.targets === undefined ? b.targets === undefined
-    : b.targets !== undefined && a.targets.length === b.targets.length && a.targets.every((t, i) => t === b.targets![i]));
-
-// Structural, order-sensitive equality: the app's check that a previewed plan is not stale.
-export const samePlan = (a: Plan, b: Plan): boolean =>
-  a.kind === b.kind
-  && a.steps.length === b.steps.length && a.steps.every((s, i) => sameStep(s, b.steps[i]!))
-  && a.skipped.length === b.skipped.length
-  && a.skipped.every((s, i) => s.key === b.skipped[i]!.key && s.reason === b.skipped[i]!.reason);
-
 // The only executor. Holds the apply lock, runs steps in order, passing each `run` the report the
 // plan came from, and stops cleanly when the signal fires. A caller that already holds apply.lock
 // for this run passes `lockHeld`; the run then neither takes nor releases it.
@@ -93,8 +79,8 @@ export const execute = <const D extends ReadonlyArray<Domain<any>>, E = never, R
     // Awaited before the side effect and after its outcome, before starting another step.
     readonly checkpoint?: (progress: Extract<Progress, { type: 'started' | 'finished' }>) => Effect.Effect<void, E, R>;
   } = {},
-): Stream.Stream<Progress, LockHeld | MaintenancePending | E, DomainServices<D> | MachinePaths | Backups | R> =>
-  Stream.callback<Progress, LockHeld | MaintenancePending | E, DomainServices<D> | MachinePaths | Backups | R>((queue) =>
+): Stream.Stream<Progress, LockHeld | E, DomainServices<D> | MachinePaths | Backups | R> =>
+  Stream.callback<Progress, LockHeld | E, DomainServices<D> | MachinePaths | Backups | R>((queue) =>
     Effect.gen(function* () {
       if (!options.lockHeld) yield* acquireApplyLock;
       yield* options.preflight ?? Effect.void;

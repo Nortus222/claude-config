@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "description": "Keep a machine's Claude and Codex configuration, integrations and skill set in agreement with claude-config",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": ["packages/*"],
   "files": [
     "bin/",
     "setup.sh",
@@ -21,8 +21,7 @@
   "scripts": {
     "test": "node --test --test-concurrency=2 --test-timeout=60000",
     "test:packages": "npm run test --workspaces --if-present",
-    "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
-    "smoke:agent": "node --test packages/agent/smoke/launchd.smoke.ts"
+    "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present"
   },
   "dependencies": { "effect": "4.0.1" },
   "devDependencies": { "@types/node": "25.5.0", "typescript": "7.0.2" },

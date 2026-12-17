@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Effect } from 'effect';
 import {
   ProfileFiles, loadProfile, loadNamedProfile, listProfiles, memoryFiles, nodeFiles,
-  resolveNamedProfile, profilesUsingPath, parseProfileDocument, decodeOverrides,
+  resolveNamedProfile, parseProfileDocument, decodeOverrides,
 } from '../src/index.ts';
 
 const root = {
@@ -95,36 +95,6 @@ test('a pin for a source only another profile uses is not an issue', () => {
   });
   assert.deepEqual(config.issues, []);
   assert.ok(config.skills.every(s => s.pin === undefined));
-});
-
-test('profilesUsingPath lists every profile that resolves a file to that path', () => {
-  const documents = { ...root,
-    'profiles/base.json': doc({ files: { 'claude:CLAUDE.md': 'claude/shared.md' } }),
-    'profiles/personal.json': '{"extends":"base"}',
-    'profiles/team.json': doc({ extends: 'base', files: { 'claude:CLAUDE.md': null } }),
-  };
-  assert.deepEqual(profilesUsingPath(documents, 'claude/shared.md'), ['base', 'personal']);
-  assert.deepEqual(profilesUsingPath(root, 'codex/AGENTS.md'), ['default']);
-});
-
-test('profilesUsingPath retains profiles with unrelated skill pin issues', () => {
-  const documents = { ...root,
-    'profiles/base.json': doc({ files: { 'claude:CLAUDE.md': 'claude/shared.md' } }),
-    'profiles/personal.json': '{"extends":"base"}',
-    'profiles/team.json': doc({ extends: 'base', files: { 'claude:CLAUDE.md': null } }),
-    'skill-pins.json': '{',
-  };
-  assert.ok(resolveNamedProfile({ documents, name: 'personal' }).issues.some(issue => issue.source === 'skill-pins.json'));
-  assert.deepEqual(profilesUsingPath(documents, 'claude/shared.md'), ['base', 'personal']);
-  assert.deepEqual(profilesUsingPath({ ...root, 'skill-pins.json': '{' }, 'codex/AGENTS.md'), ['default']);
-});
-
-test('profilesUsingPath includes root file references returned for unresolved chains', () => {
-  const documents = { ...root,
-    'profiles/cycle.json': '{"extends":"cycle"}',
-    'profiles/orphan.json': '{"extends":"missing"}',
-  };
-  assert.deepEqual(profilesUsingPath(documents, 'codex/AGENTS.md'), ['cycle', 'orphan']);
 });
 
 test('profile-declared values carry the profile file as their origin', () => {

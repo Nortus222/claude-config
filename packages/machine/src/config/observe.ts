@@ -90,7 +90,7 @@ export const readCopy = (file: ResolvedFile, baselines: Readonly<Record<string, 
     if (routingFile(file)) facts.push(`copy-evidence:${hashText(JSON.stringify({ repoText, localText, baseline, routing: routing?.receipt, conflict: routing?.status === 'conflict' ? ownership : undefined }))}`);
     if (routing?.receipt && (routing.receipt.state === 'active' || routing.status === 'owned')) facts.push('routing-recorded');
     if (routing?.receipt?.state === 'active' && routing.status === 'absent') facts.push('routing-missing');
-    if (routing?.receipt?.state === 'released' && routing.status === 'owned') facts.push('routing-retiring');
+    if (routing?.status === 'owned') facts.push('routing-retiring');
     const reading: CopyReading = {
       key: itemKey(file.id), label: file.dest, state, facts, from: file.from, repoText, localText, localBody, routing, ...(routing?.note ? { note: routing.note } : {}),
     };
@@ -149,6 +149,6 @@ export const readMerge = (file: ResolvedFile, desired: DesiredConfig, baselines:
     return reading;
   });
 
-// Exact config-domain evidence; public wire observations deliberately omit these facts.
+// Config-domain evidence that the copy being applied is the one the plan was made from.
 export const sameCopyEvidence = (expected: ReadonlyArray<string> | undefined, current: CopyReading): boolean =>
   expected?.find(f => f.startsWith('copy-evidence:')) === current.facts.find(f => f.startsWith('copy-evidence:'));
